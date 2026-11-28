@@ -184,10 +184,11 @@ HeaderVerifier::HeaderVerifier(const Headerchain& hc, Height length)
     // time validator
     //////////////////////////////
     timeValidator.clear();
-    for (auto h(Height(length.value() > timeValidator.N ? length.value() - timeValidator.N : 1).nonzero_assert());
-        h < length; ++h) {
+    auto N { timeValidator.N };
+    NonzeroHeight h0 { length.value() > N ? length - N + 1 : Height(1) };
+    for (auto h { h0 }; h <= length; ++h)
         timeValidator.append(hc[h].timestamp());
-    }
+
 
     //////////////////////////////
     // initialize target
