@@ -188,22 +188,10 @@ void HeaderVerifier::initialize(const Headerchain& hc,
     // time validator
     //////////////////////////////
     timeValidator.clear();
-    // now fill timestamp vaildator
-    if (hc.incompleteBatch.size() >= timeValidator.N) {
-        for (size_t i = hc.incompleteBatch.size() - timeValidator.N;
-             i < hc.incompleteBatch.size(); ++i) {
-            timeValidator.append(hc.incompleteBatch[i].timestamp());
-        }
-    } else {
-        if (hc.completeBatches.size() > 0) {
-            const SharedBatchView& sb = hc.completeBatches.back();
-            size_t rem = timeValidator.N - hc.incompleteBatch.size();
-            for (size_t i = sb.size() - rem; i < sb.size(); ++i)
-                timeValidator.append(sb.getBatch()[i].timestamp());
-        }
-        for (size_t i = 0; i < hc.incompleteBatch.size(); ++i)
-            timeValidator.append(hc.incompleteBatch[i].timestamp());
-    }
+    auto N { timeValidator.N };
+    NonzeroHeight h0 { length.value() > N ? length - N + 1 : Height(1) };
+    for (auto h { h0 }; h <= length; ++h)
+        timeValidator.append(hc[h].timestamp());
 
     //////////////////////////////
     // initialize target
