@@ -488,7 +488,8 @@ std::string serialize(const std::vector<API::Peerinfo>& connected)
             { "ip", item.endpoint.ipv4.to_string().c_str() },
             { "port", item.endpoint.port },
             { "sinceTimestamp", item.since },
-            { "sinceUtc", format_utc(item.since) }
+            { "sinceUtc", format_utc(item.since) },
+            { "version", item.version.to_string().c_str()}
         };
         elem["leaderPriority"] = json {
             { "ack", json { { "importance", item.acknowledgedSnapshotPriority.importance }, { "height", item.acknowledgedSnapshotPriority.height } } },

@@ -342,6 +342,7 @@ void Eventloop::handle_event(PeersCb&& cb)
             .theirSnapshotPriority = cr->theirSnapshotPriority,
             .acknowledgedSnapshotPriority = cr->acknowledgedSnapshotPriority,
             .since = cr->c->connected_since,
+            .version = cr->c->peer_version()
         });
     }
     cb(out);
