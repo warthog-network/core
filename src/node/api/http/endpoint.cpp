@@ -178,7 +178,7 @@ void HTTPEndpoint::work()
     get("/tools/version", get_version);
     get("/tools/wallet/new", get_wallet_new);
     get_1("/tools/wallet/from_privkey/:privkey", get_wallet_from_privkey);
-    get_1("/tools/janushash_number/:headerhex", get_janushash_number);
+    get_2("/tools/janushash_number/:headerhex/:version", get_janushash_number);
 
     indexGenerator.section("Debug Endpoints");
     get("/debug/header_download", inspect_eventloop, jsonmsg::header_download, true);

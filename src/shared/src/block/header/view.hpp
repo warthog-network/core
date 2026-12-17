@@ -1,11 +1,11 @@
 #pragma once
+#include "crypto/verushash/version.hpp"
 #include "general/view.hpp"
+#include "pow_version.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include "pow_version.hpp"
-#include <optional>
 class HeaderGenerator;
 class HashView;
 class TargetV1;
@@ -14,7 +14,6 @@ class Target;
 class Hash;
 class NonzeroHeight;
 class Header;
-
 
 class HeaderView : public View<80> {
     friend class HeaderGenerator;
@@ -34,9 +33,8 @@ public:
 
     bool validPOW(const Hash& h, POWVersion v) const;
 
-    double janus_number() const;
-    Hash verus2_1_hash() const;
-    Hash verus2_2_hash() const;
+    double janus_number(Verus::Version v) const;
+    Hash verus_hash(Verus::Version) const;
     inline uint32_t version() const;
     inline HashView prevhash() const;
     inline HashView merkleroot() const;

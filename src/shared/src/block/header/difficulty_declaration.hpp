@@ -53,7 +53,7 @@ public:
 };
 
 class HashExponentialDigest;
-struct TargetV2 { // new target with 22 bit digits, 20 bit mantissa to represent hash product even for small factors
+struct TargetV2 { // new target with 22 bit digits, 10 bit mantissa to represent hash product even for small factors
     static constexpr uint32_t MaxTargetHost = 0xe00fffffu; // maximal target, 3*256 zeros then all 22 set to 1
     // static_assert(MinDiffExponent < 0xe8u);
 

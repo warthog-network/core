@@ -3,9 +3,13 @@ std::optional<POWVersion> POWVersion::from_params(NonzeroHeight height, uint32_t
 {
     if (testnet) {
         if (height.value() <= 2) {
-            return POWVersion { Janus7 {} };
-        } else {
             return POWVersion { Janus8 {} };
+            if (version != 3)
+                return {};
+        } else {
+            if (version != 4)
+                return {};
+            return POWVersion { Janus9 {} };
         }
     } else { // main net
         if (height.value() <= JANUSV1RETARGETSTART) {
@@ -15,12 +19,9 @@ std::optional<POWVersion> POWVersion::from_params(NonzeroHeight height, uint32_t
                 if (version != 3)
                     return {};
                 return POWVersion { Janus8 {} };
-            } else { // height <= JANUSV8RETARGETSTART
+            } else { // height <= JANUSV8BLOCKV3START
                 if (version != 2)
                     return {};
-                if (height.value() > JANUSV8BLOCKV3START) {
-                    return {};
-                }
                 if (height.value() > JANUSV7RETARGETSTART)
                     return POWVersion { Janus7 {} };
                 if (height.value() > JANUSV6RETARGETSTART)

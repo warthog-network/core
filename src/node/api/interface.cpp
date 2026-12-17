@@ -27,7 +27,8 @@ void get_latest_transactions(LatestTxsCb f)
     global().pcs->api_lookup_latest_txs(std::move(f));
 }
 
-void get_transaction_minfee(TransactionMinfeeCb f){
+void get_transaction_minfee(TransactionMinfeeCb f)
+{
     global().pcs->api_get_transaction_minfee(std::move(f));
 }
 
@@ -91,7 +92,7 @@ void get_wallet_from_privkey(const PrivKey& pk, WalletCb cb)
     cb(API::Wallet { pk });
 }
 
-void get_janushash_number(std::string_view sv, RawCb cb)
+void get_janushash_number(std::string_view sv, int version, RawCb cb)
 {
     // TODO: do header check in different thread
     Header h;
@@ -105,7 +106,11 @@ void get_janushash_number(std::string_view sv, RawCb cb)
         s.resize(n);
         return s;
     };
-    cb({ double_to_string(h.janus_number()) });
+    if (auto v { Verus::version_from_int(version) }) {
+        cb({ double_to_string(h.janus_number(*v)) });
+    } else {
+        cb({ "" });
+    };
 }
 
 namespace {

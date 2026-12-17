@@ -7,8 +7,8 @@ uint32_t header_version(NonzeroHeight h)
 {
     if (is_testnet()) {
         if (h.value() <= 2)
-            return 2;
-        return 3;
+            return 3;
+        return 4;
     } else {
         if (h.value() <= JANUSV8BLOCKV3START)
             return 2;
