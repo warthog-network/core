@@ -1,5 +1,6 @@
 #pragma once
 #include "crypto/hash.hpp"
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -31,6 +32,7 @@ class CustomFloat {
         }
 
     public:
+        constexpr bool operator==(const Internal&) const = default;
         constexpr Internal(int32_t exponent, uint64_t mantissa,
             bool positive = true)
         {
@@ -167,6 +169,7 @@ private:
     }
 
 public:
+    constexpr bool operator==(const CustomFloat&) const = default;
     auto is_zero() const { return internal.mantissa() == 0; }
     auto mantissa() const { return internal.mantissa(); }
     auto exponent() const { return internal.exponent(); }
@@ -251,22 +254,37 @@ public:
         : internal(exponent, mantissa, positive)
     {
     }
-    static CustomFloat zero() { return { 0, 0 }; }
-    static CustomFloat from_double(double d)
+    static constexpr CustomFloat zero() { return { 0, 0 }; }
+    static constexpr CustomFloat from_double(double d)
     {
-        assert(std::isfinite(d));
-        if (d == 0)
-            return zero();
-        int e;
-        auto r = std::frexp(d, &e);
-        assert(std::isfinite(d) && r != 0.0);
-        bool positive { r > 0.0 };
-        if (r < 0.0) {
-            r = -r;
+        const uint64_t bits = std::bit_cast<uint64_t>(d);
+        const bool positive = (bits >> 63) == 0;
+        const uint32_t exponentBits = (bits >> 52) & 0x7ff;
+        const uint64_t fraction = bits & ((uint64_t(1) << 52) - 1);
+
+        if (exponentBits == 0) {
+            if (fraction == 0)
+                return zero();
+            int h = 0;
+            for (uint64_t tmp = fraction; tmp >>= 1;)
+                ++h;
+            int32_t e = int32_t(h) - 1073;
+            uint64_t m = h >= 31 ? fraction >> (h - 31) : fraction << (31 - h);
+            return { e, m, positive };
         }
-        r *= double(uint64_t(1ul) << 32);
-        uint64_t m(r);
+
+        if (exponentBits == 0x7ff) {
+            assert(false);
+            return zero();
+        }
+
+        int32_t e = int32_t(exponentBits) - 1022;
+        uint64_t m = ((uint64_t(1) << 52) | fraction) >> 21;
         return { e, m, positive };
+    }
+    constexpr CustomFloat(double d)
+        : internal(from_double(d).internal)
+    {
     }
     static constexpr CustomFloat from_int(int32_t i)
     {
@@ -299,14 +317,10 @@ public:
         auto e { x.exponent() };
         x.internal.set_exponent(0);
         // These constants are from here: https://github.com/nadavrot/fast_log/blob/83bd112c330976c291300eaa214e668f809367ab/src/log_approx.cc#L56
-        // The constants are given as constexpr in terms of exponent and mantissa explicitly because I am not sure
-        // if CustomFloat::from_double(...) is platform dependend and influenced by flags like 
-        // -ffast-math since from_double is using std::frexp internally. Furthermore std::frexp
-        // is constexpr only from C++23 and I don't want to enforce this compiler requirement.
-        constexpr auto c0 { CustomFloat(1, 2872373668ull) }; // = 1.33755322
-        constexpr auto c1 { CustomFloat(3, 2377545675ull, false) }; // = -4.42852392
-        constexpr auto c2 { CustomFloat(3, 3384280813ull) }; // = 6.30371424
-        constexpr auto c3 { CustomFloat(2, 3451338727ull, false) }; // = -3.21430967
+        constexpr auto c0 { CustomFloat(1.33755322) };
+        constexpr auto c1 { CustomFloat(-4.42852392) };
+        constexpr auto c2 { CustomFloat(6.30371424) };
+        constexpr auto c3 { CustomFloat(-3.21430967) };
         auto d { c3 + x * (c2 + x * (c1 + x * c0)) };
         return CustomFloat::from_int(e) + d;
     }
@@ -314,10 +328,10 @@ public:
     {
         // I have modified constants from here: https://github.com/nadavrot/fast_log/blob/83bd112c330976c291300eaa214e668f809367ab/src/exp_approx.cc#L18
         // such that they don't compute the euler logartihm but logarithm to base 2.
-        constexpr auto c0 { CustomFloat(-3, 3207796260ull) }; // = 0.09335915850659268
-        constexpr auto c1 { CustomFloat(-2, 3510493713ull) }; // = 0.2043376277254389
-        constexpr auto c2 { CustomFloat(0, 3014961390ull) }; // = 0.7019754011048444
-        constexpr auto c3 { CustomFloat(1, 2147933481ull) }; // = 1.00020947
+        constexpr auto c0 { CustomFloat(0.09335915850659268) };
+        constexpr auto c1 { CustomFloat(0.2043376277254389) };
+        constexpr auto c2 { CustomFloat(0.7019754011048444) };
+        constexpr auto c3 { CustomFloat(1.00020947) };
         auto d { c3 + f * (c2 + f * (c1 + f * c0)) };
         // assert( d <= CustomFloat::from_int(1) && d>= CustomFloat::zero()); //
         return d;

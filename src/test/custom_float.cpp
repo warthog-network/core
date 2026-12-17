@@ -1,6 +1,24 @@
 #include "block/header/custom_float.hpp"
 #include <iostream>
 
+static_assert(CustomFloat(0.7) == CustomFloat(0, 3006477107));
+static_assert(CustomFloat(0.005) == CustomFloat(-7, 2748779069));
+static_assert(CustomFloat(0.0015034391929775724) == CustomFloat(-9, 3306097748));
+static_assert(CustomFloat(7.582560425899165e-10) == CustomFloat(-30, 3496838790));
+static_assert(CustomFloat(1.0261879630009581e-10) == CustomFloat(-33, 3785965345));
+
+static_assert(CustomFloat(1.33755322) == CustomFloat(1, 2872373668));
+static_assert(CustomFloat(-4.42852392) == CustomFloat(3, 2377545675, false));
+static_assert(CustomFloat(6.30371424) == CustomFloat(3, 3384280813));
+static_assert(CustomFloat(-3.21430967) == CustomFloat(2, 3451338727, false));
+
+static_assert(CustomFloat(0.09335915850659268) == CustomFloat(-3, 3207796260));
+static_assert(CustomFloat(0.2043376277254389) == CustomFloat(-2, 3510493713));
+static_assert(CustomFloat(0.7019754011048444) == CustomFloat(0, 3014961390));
+static_assert(CustomFloat(1.00020947) == CustomFloat(1, 2147933481));
+
+static_assert(CustomFloat(0.7) == CustomFloat::from_double(0.7));
+
 void assert_exactly_equal(double d1, double d2)
 {
     assert(d1 == d2);
