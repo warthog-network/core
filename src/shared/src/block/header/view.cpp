@@ -6,9 +6,8 @@
 #include "custom_float.hpp"
 #include "difficulty.hpp"
 #include "general/params.hpp"
-#include <iostream>
 
-[[nodiscard]] inline bool hash_product_below_target(const CustomFloat& hashproduct, TargetV2 t)
+[[nodiscard]] inline bool below_target(const CustomFloat& hashproduct, TargetV2 t)
 {
     auto zerosTarget { t.zeros10() };
     assert(hashproduct.positive());
@@ -16,14 +15,9 @@
     uint32_t zerosHashproduct(-hashproduct.exponent());
     if (zerosTarget > zerosHashproduct)
         return false;
-    uint64_t bits32 { t.bits22() << 10 };
-    // if (zerosHashproduct - zerosTarget < 64) { // avoid undefined behavior in shift
-    //     double bound(bits32 << (zerosHashproduct - zerosTarget));
-    //     double val(hashproduct.mantissa());
-    //     spdlog::info("fraction: {}", val / bound);
-    // }
     if (zerosTarget < zerosHashproduct)
         return true;
+    uint64_t bits32 { t.bits22() << 10 };
     return hashproduct.mantissa() < bits32;
 }
 
@@ -55,7 +49,7 @@ bool HeaderView::validPOW<POWVersion::Janus1>(const Hash& h) const
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     auto hashProduct { verusFloat * sha256tFloat };
-    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
+    return verusHash[0] == 0 && below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -65,7 +59,7 @@ bool HeaderView::validPOW<POWVersion::Janus2>(const Hash& h) const
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) }; // 0.7 can be decreased if necessary
-    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
+    return verusHash[0] == 0 && below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -79,7 +73,7 @@ bool HeaderView::validPOW<POWVersion::Janus3>(const Hash& h) const
         // reject verushash with log_e not less than -21
         return false;
     }
-    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
+    return verusHash[0] == 0 && below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -93,7 +87,7 @@ bool HeaderView::validPOW<POWVersion::Janus4>(const Hash& h) const
         // reject verushash with log_e not less than -23
         return false;
     }
-    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
+    return verusHash[0] == 0 && below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -109,7 +103,7 @@ bool HeaderView::validPOW<POWVersion::Janus5>(const Hash& h) const
     }
     if (sha256tFloat < 0.0015034391929775724)
         return false;
-    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
+    return verusHash[0] == 0 && below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -121,7 +115,7 @@ bool HeaderView::validPOW<POWVersion::Janus6>(const Hash& h) const
         sha256tFloat = 0.005;
     }
     auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
-    return hash_product_below_target(hashProduct, target_v2());
+    return below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -133,7 +127,7 @@ bool HeaderView::validPOW<POWVersion::Janus7>(const Hash& h) const
         return false;
     }
     auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
-    return hash_product_below_target(hashProduct, target_v2());
+    return below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -145,7 +139,7 @@ bool HeaderView::validPOW<POWVersion::Janus8>(const Hash& h) const
         return false;
     }
     auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
-    return hash_product_below_target(hashProduct, target_v2());
+    return below_target(hashProduct, target_v2());
 }
 
 bool HeaderView::validPOW(const Hash& h, POWVersion version) const
