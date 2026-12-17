@@ -25,6 +25,7 @@ src_wh=[
     './src/block/body/transaction_id.cpp',
     './src/block/chain/height.cpp',
     './src/block/chain/worksum.cpp',
+    './src/block/header/custom_float.cpp',
     './src/block/header/generator.cpp',
     './src/block/header/header.cpp',
     './src/block/header/header.cpp',

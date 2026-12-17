@@ -18,6 +18,7 @@ static_assert(CustomFloat(0.7019754011048444) == CustomFloat(0, 3014961390));
 static_assert(CustomFloat(1.00020947) == CustomFloat(1, 2147933481));
 
 static_assert(CustomFloat(0.7) == CustomFloat::from_double(0.7));
+static_assert(CustomFloat(0.005) == 0.005);
 
 void assert_exactly_equal(double d1, double d2)
 {

@@ -8,7 +8,7 @@
 #include "general/params.hpp"
 #include <iostream>
 
-inline bool operator<(const CustomFloat& hashproduct, TargetV2 t)
+[[nodiscard]] inline bool hash_product_below_target(const CustomFloat& hashproduct, TargetV2 t)
 {
     auto zerosTarget { t.zeros10() };
     assert(hashproduct.positive());
@@ -55,7 +55,7 @@ bool HeaderView::validPOW<POWVersion::Janus1>(const Hash& h) const
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     auto hashProduct { verusFloat * sha256tFloat };
-    return verusHash[0] == 0 && (hashProduct < target_v2());
+    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
 }
 
 template <>
@@ -64,9 +64,8 @@ bool HeaderView::validPOW<POWVersion::Janus2>(const Hash& h) const
     auto verusHash { verus2_1_hash() };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    constexpr auto factor { CustomFloat(0.7) }; // this can be decreased if necessary
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    return verusHash[0] == 0 && (hashProduct < target_v2());
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) }; // 0.7 can be decreased if necessary
+    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
 }
 
 template <>
@@ -75,13 +74,12 @@ bool HeaderView::validPOW<POWVersion::Janus3>(const Hash& h) const
     auto verusHash { verus2_1_hash() };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    constexpr auto factor { CustomFloat(0.7) };
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    if (!(verusHash < CustomFloat(7.582560425899165e-10))) {
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
+    if (!(verusHash < 7.582560425899165e-10)) {
         // reject verushash with log_e not less than -21
         return false;
     }
-    return verusHash[0] == 0 && (hashProduct < target_v2());
+    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
 }
 
 template <>
@@ -90,13 +88,12 @@ bool HeaderView::validPOW<POWVersion::Janus4>(const Hash& h) const
     auto verusHash { verus2_1_hash() };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    constexpr auto factor { CustomFloat(0.7) };
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    if (!(verusHash < CustomFloat(1.0261879630009581e-10))) {
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
+    if (!(verusHash < 1.0261879630009581e-10)) {
         // reject verushash with log_e not less than -23
         return false;
     }
-    return verusHash[0] == 0 && (hashProduct < target_v2());
+    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
 }
 
 template <>
@@ -105,16 +102,14 @@ bool HeaderView::validPOW<POWVersion::Janus5>(const Hash& h) const
     auto verusHash { verus2_1_hash() };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    constexpr auto factor { CustomFloat(0.7) };
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    if (!(verusHash < CustomFloat(1.0261879630009581e-10))) {
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
+    if (!(verusHash < 1.0261879630009581e-10)) {
         // reject verushash with log_e less than -23
         return false;
     }
-    constexpr auto c = CustomFloat(0.0015034391929775724);
-    if (sha256tFloat < c)
+    if (sha256tFloat < 0.0015034391929775724)
         return false;
-    return verusHash[0] == 0 && (hashProduct < target_v2());
+    return verusHash[0] == 0 && (hash_product_below_target(hashProduct, target_v2()));
 }
 
 template <>
@@ -122,13 +117,11 @@ bool HeaderView::validPOW<POWVersion::Janus6>(const Hash& h) const
 {
     auto verusFloat { CustomFloat(verus2_1_hash()) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    constexpr auto c = CustomFloat(0.005);
-    if (sha256tFloat < c) {
-        sha256tFloat = c;
+    if (sha256tFloat < 0.005) {
+        sha256tFloat = 0.005;
     }
-    constexpr auto factor { CustomFloat(0.7) };
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    return hashProduct < target_v2();
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
+    return hash_product_below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -136,15 +129,11 @@ bool HeaderView::validPOW<POWVersion::Janus7>(const Hash& h) const
 {
     auto verusFloat { CustomFloat(verus2_1_hash()) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    {
-        constexpr auto c = CustomFloat(0.005);
-        if (sha256tFloat < c) {
-            return false;
-        }
+    if (sha256tFloat < 0.005) {
+        return false;
     }
-    constexpr auto factor { CustomFloat(0.7) };
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    return hashProduct < target_v2();
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
+    return hash_product_below_target(hashProduct, target_v2());
 }
 
 template <>
@@ -152,15 +141,11 @@ bool HeaderView::validPOW<POWVersion::Janus8>(const Hash& h) const
 {
     auto verusFloat { CustomFloat(verus2_2_hash()) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
-    {
-        constexpr auto c = CustomFloat(0.005);
-        if (sha256tFloat < c) {
-            return false;
-        }
+    if (sha256tFloat < 0.005) {
+        return false;
     }
-    constexpr auto factor { CustomFloat(0.7) };
-    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
-    return hashProduct < target_v2();
+    auto hashProduct { verusFloat * pow(sha256tFloat, 0.7) };
+    return hash_product_below_target(hashProduct, target_v2());
 }
 
 bool HeaderView::validPOW(const Hash& h, POWVersion version) const
@@ -184,10 +169,8 @@ double HeaderView::janus_number() const
 {
     CustomFloat verusFloat { version().value() == 2 ? verus2_1_hash() : verus2_2_hash() };
     CustomFloat sha256tFloat { hashSHA256(hashSHA256(hashSHA256(data(), size()))) };
-    constexpr auto c = CustomFloat(0.005);
-    if (sha256tFloat < c)
+    if (sha256tFloat < 0.005)
         return 1.0;
 
-    constexpr auto factor { CustomFloat(0.7) };
-    return (verusFloat * pow(sha256tFloat, factor)).to_double();
+    return (verusFloat * pow(sha256tFloat, 0.7)).to_double();
 }
