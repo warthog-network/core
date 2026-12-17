@@ -480,8 +480,7 @@ void Eventloop::log_chain_length()
     if (synced < total) {
         spdlog::info("Syncing... (height {} of {})", synced, total);
         try_start_sync_timing();
-    } else if (synced == total) {
-        assert(syncTiming);
+    } else if (synced == total && syncTiming) {
         spdlog::info("Synced in {}. (height {}).", syncTiming->startedAt.elapsed().format(), synced);
         syncTiming.reset();
     }
