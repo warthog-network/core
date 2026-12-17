@@ -399,6 +399,7 @@ struct AssetSearchResult {
 };
 struct ProofOfWorkDetail {
     bool verusV2_2;
+    bool verusV2_3;
     std::string hashVerus;
     std::string hashSha256t;
     double floatVerus;

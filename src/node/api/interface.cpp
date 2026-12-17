@@ -113,13 +113,19 @@ void get_wallet_from_privkey(const PrivKey& pk, WalletCb cb)
     cb(api::Wallet { pk });
 }
 
-void get_janushash_number(std::string_view sv, ResultCb<api::JanushashNumber> cb)
+void get_janushash_number(std::string_view sv, int version, ResultCb<api::JanushashNumber> cb)
 {
     // LATER: do header check in different thread
     Header h;
-    if (!HexRef(sv).parse_to(h))
+    if (!HexRef(sv).parse_to(h)) {
         cb(Error(EBADHEADER));
-    cb(api::JanushashNumber { h.janus_number() });
+        return;
+    }
+    if (auto v { Verus::version_from_int(version) }) {
+        cb(api::JanushashNumber { h.janus_number(*v) });
+    } else {
+        cb(Error(EINV_ARGS));
+    }
 }
 
 void parse_price(std::string_view priceStr, TokenDecimals p, ResultCb<api::ParsedPrice> cb)

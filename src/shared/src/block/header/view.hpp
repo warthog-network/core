@@ -1,4 +1,5 @@
 #pragma once
+#include "crypto/verushash/version.hpp"
 #include "general/view.hpp"
 #include "pow_version.hpp"
 #include <array>
@@ -34,9 +35,8 @@ public:
 
     bool validPOW(const Hash& h, POWVersion v) const;
 
-    double janus_number() const;
-    Hash verus2_1_hash() const;
-    Hash verus2_2_hash() const;
+    double janus_number(Verus::Version v) const;
+    Hash verus_hash(Verus::Version v) const;
     inline BlockVersion version() const;
     inline HashView prevhash() const;
     inline HashView merkleroot() const;

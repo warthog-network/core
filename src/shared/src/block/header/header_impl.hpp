@@ -39,9 +39,9 @@ inline TargetV2 Header::target_v2() const
 {
     return static_cast<HeaderView>(*this).target_v2();
 }
-inline double Header::janus_number() const
+inline double Header::janus_number(Verus::Version v) const
 {
-    return static_cast<HeaderView>(*this).janus_number();
+    return static_cast<HeaderView>(*this).janus_number(v);
 }
 inline uint32_t Header::nonce() const
 {

@@ -51,7 +51,7 @@ bool HeaderView::validPOW<POWVersion::Original>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus1>(const Hash& h) const
 {
-    auto verusHash { verus2_1_hash() };
+    auto verusHash { verus_hash(POWVersion::Janus1::verusVersion) };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     auto hashProduct { verusFloat * sha256tFloat };
@@ -61,7 +61,7 @@ bool HeaderView::validPOW<POWVersion::Janus1>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus2>(const Hash& h) const
 {
-    auto verusHash { verus2_1_hash() };
+    auto verusHash { verus_hash(POWVersion::Janus2::verusVersion) };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     constexpr auto factor { CustomFloat(0, 3006477107) }; // = 0.7 <-- this can be decreased if necessary
@@ -72,7 +72,7 @@ bool HeaderView::validPOW<POWVersion::Janus2>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus3>(const Hash& h) const
 {
-    auto verusHash { verus2_1_hash() };
+    auto verusHash { verus_hash(POWVersion::Janus3::verusVersion) };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     constexpr auto factor { CustomFloat(0, 3006477107) };
@@ -87,7 +87,7 @@ bool HeaderView::validPOW<POWVersion::Janus3>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus4>(const Hash& h) const
 {
-    auto verusHash { verus2_1_hash() };
+    auto verusHash { verus_hash(POWVersion::Janus4::verusVersion) };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     constexpr auto factor { CustomFloat(0, 3006477107) };
@@ -102,7 +102,7 @@ bool HeaderView::validPOW<POWVersion::Janus4>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus5>(const Hash& h) const
 {
-    auto verusHash { verus2_1_hash() };
+    auto verusHash { verus_hash(POWVersion::Janus5::verusVersion) };
     auto verusFloat { CustomFloat(verusHash) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     constexpr auto factor { CustomFloat(0, 3006477107) };
@@ -120,7 +120,7 @@ bool HeaderView::validPOW<POWVersion::Janus5>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus6>(const Hash& h) const
 {
-    auto verusFloat { CustomFloat(verus2_1_hash()) };
+    auto verusFloat { CustomFloat(verus_hash(POWVersion::Janus6::verusVersion)) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     constexpr auto c = CustomFloat(-7, 2748779069); // 0.005
     if (sha256tFloat < c) {
@@ -134,7 +134,7 @@ bool HeaderView::validPOW<POWVersion::Janus6>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus7>(const Hash& h) const
 {
-    auto verusFloat { CustomFloat(verus2_1_hash()) };
+    auto verusFloat { CustomFloat(verus_hash(POWVersion::Janus7::verusVersion)) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     {
         constexpr auto c = CustomFloat(-7, 2748779069); // 0.005
@@ -150,7 +150,23 @@ bool HeaderView::validPOW<POWVersion::Janus7>(const Hash& h) const
 template <>
 bool HeaderView::validPOW<POWVersion::Janus8>(const Hash& h) const
 {
-    auto verusFloat { CustomFloat(verus2_2_hash()) };
+    auto verusFloat { CustomFloat(verus_hash(POWVersion::Janus8::verusVersion)) };
+    auto sha256tFloat { CustomFloat(hashSHA256(h)) };
+    {
+        constexpr auto c = CustomFloat(-7, 2748779069); // 0.005
+        if (sha256tFloat < c) {
+            return false;
+        }
+    }
+    constexpr auto factor { CustomFloat(0, 3006477107) };
+    auto hashProduct { verusFloat * pow(sha256tFloat, factor) };
+    return hashProduct < target_v2();
+}
+
+template <>
+bool HeaderView::validPOW<POWVersion::Janus9>(const Hash& h) const
+{
+    auto verusFloat { CustomFloat(verus_hash(POWVersion::Janus9::verusVersion)) };
     auto sha256tFloat { CustomFloat(hashSHA256(h)) };
     {
         constexpr auto c = CustomFloat(-7, 2748779069); // 0.005
@@ -170,19 +186,9 @@ bool HeaderView::validPOW(const Hash& h, POWVersion version) const
     });
 }
 
-Hash HeaderView::verus2_1_hash() const
+double HeaderView::janus_number(Verus::Version v) const
 {
-    return ::verus_hash_v2_1({ data(), size() });
-}
-
-Hash HeaderView::verus2_2_hash() const
-{
-    return ::verus_hash_v2_2({ data(), size() });
-}
-
-double HeaderView::janus_number() const
-{
-    CustomFloat verusFloat { version().value() == 2 ? verus2_1_hash() : verus2_2_hash() };
+    CustomFloat verusFloat { verus_hash(v) };
     CustomFloat sha256tFloat { hashSHA256(hashSHA256(hashSHA256(data(), size()))) };
     constexpr auto c = CustomFloat(-7, 2748779069);
     if (sha256tFloat < c)
@@ -190,4 +196,9 @@ double HeaderView::janus_number() const
 
     constexpr auto factor { CustomFloat(0, 3006477107) };
     return (verusFloat * pow(sha256tFloat, factor)).to_double();
+}
+
+Hash HeaderView::verus_hash(Verus::Version v) const
+{
+    return ::verus_hash(v, { data(), size() });
 }

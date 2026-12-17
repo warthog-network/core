@@ -535,7 +535,7 @@ public:
         GET_PRIV<"/tools/info">(get_info);
         GET_PRIV<"/tools/wallet/new">(get_wallet_new);
         GET_PUB<"/tools/wallet/from_privkey/:privkey">(get_wallet_from_privkey);
-        GET_PUB<"/tools/janushash_number/:headerhex">(get_janushash_number);
+        GET_PUB<"/tools/janushash_number/:headerhex/:version">(get_janushash_number);
         GET_PUB<"/tools/sample_verified_peers/:number">(sample_verified_peers);
 
         SECTION("Debug Endpoints");

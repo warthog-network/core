@@ -1,3 +1,5 @@
+#include "crypto/hash.hpp"
+#include "crypto/verushash/verus_constants.hpp"
 #ifdef _WIN32
 #undef __cpuid
 #include <intrin.h>
@@ -14,6 +16,7 @@
 
 // #include "verus_clhash_opt.hpp"
 #include "verus_clhash_port.hpp"
+#include "verushash.hpp"
 
 namespace Verus {
 class HashKey {
@@ -165,7 +168,7 @@ HashKey::HashKey(HashView seed,
     apply_seed(seed, haraka256Function);
 }
 
-Hash VerusHasher::finalize(bool useV2_2)
+Hash VerusHasher::finalize(Version v)
 {
     // fill buffer to the end with the beginning of it to prevent any
     // foreknowledge of bits that may contain zero
@@ -176,8 +179,16 @@ Hash VerusHasher::finalize(bool useV2_2)
     HashKey hk(curBuf, haraka256_port);
 
     // run verusclhash on the buffer
-    uint64_t intermediate { hk.apply_verusclhash(
-        curBuf, useV2_2 ? verusclhash_sv2_2_port : verusclhash_sv2_1_port) };
+    uint64_t intermediate { hk.apply_verusclhash(curBuf, [v] {
+        switch (v) {
+        case Version::V2_1:
+            return verusclhash_sv2_1_port;
+        case Version::V2_2:
+            return verusclhash_sv2_2_port;
+        case Version::V2_3:
+            return verusclhash_sv2_3_port;
+        }
+    }()) };
     // fill buffer to the end with the result
     FillExtra(&intermediate);
 
