@@ -103,3 +103,4 @@ Writer& operator<<(Writer& w, const Grid& g)
 {
     return w << g.raw();
 }
+

@@ -13,19 +13,17 @@ struct Descripted {
 
     Descripted(Descriptor descriptor, Height chainLength, Worksum worksum, Grid grid);
     void deprecate();
-    void append_throw(const AppendMsg& msg); //throws
+    void append_throw(const AppendMsg& msg); // throws
 
-    //getters
+    // getters
     [[nodiscard]] bool expired() const;
-    [[nodiscard]] Height chain_length() const{return _chainLength;}
-    [[nodiscard]] const Worksum& worksum() const {return _worksum;}
-    [[nodiscard]] const Grid& grid() const {return _grid;}
+    [[nodiscard]] Height chain_length() const { return _chainLength; }
+    [[nodiscard]] const Worksum& worksum() const { return _worksum; }
+    [[nodiscard]] const Grid& grid() const { return _grid; }
 
-
-    private:
+private:
     bool valid();
     Height _chainLength { 0u };
     Worksum _worksum;
     Grid _grid;
 };
-

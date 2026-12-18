@@ -13,11 +13,18 @@ public:
     using array::operator=;
     using array::data;
     using array::size;
-    Header() { };
+    constexpr Header() { };
     Header(std::string_view);
-    Header(std::array<uint8_t, 80> arr)
+    constexpr Header(std::array<uint8_t, 80> arr)
         : array(std::move(arr)) { };
-    Header(std::span<const uint8_t, 80>& s);
+    constexpr Header(std::span<const uint8_t, 80>& s)
+        : Header([&]() -> std::array<uint8_t, 80> {
+            std::array<uint8_t, 80> a;
+            std::copy(s.begin(), s.end(), a.begin());
+            return a;
+        }())
+    {
+    }
     Header(HeaderView hv)
     {
         memcpy(data(), hv.data(), 80);

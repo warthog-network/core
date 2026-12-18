@@ -221,6 +221,11 @@ private:
     const HeaderBatch& batch;
 };
 
+class GridShared
+{
+
+};
+
 class Grid : public Headervec {
 public:
     Grid(std::span<const uint8_t> s);
