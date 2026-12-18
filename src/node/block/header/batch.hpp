@@ -1,8 +1,13 @@
 #pragma once
 #include "block/chain/pin.hpp"
+#include "block/header/header.hpp"
 #include "general/errors.hpp"
 #include "general/fwd.hpp"
+#include "header_view_span.hpp"
+#include <cstddef>
+#include <iterator>
 #include <span>
+#include <vector>
 
 class Worksum;
 class Writer;
@@ -221,33 +226,101 @@ private:
     const HeaderBatch& batch;
 };
 
-class GridShared
-{
-
+class GridDelta : public Headervec {
+public:
+    GridDelta() = default;
+    GridDelta(std::span<const uint8_t> s);
+    GridDelta(const Headerchain&, Batchslot begin);
+    friend Writer& operator<<(Writer&, const GridDelta&);
 };
 
-class Grid : public Headervec {
+class Grid {
 public:
-    Grid(std::span<const uint8_t> s);
-    Grid(Reader &r);
-    Grid(const Headerchain&, Batchslot begin);
+    Grid(HeaderViewSpan headers, std::span<const Header> prefix);
+    Grid(Reader& r, std::span<const Header> prefix);
+    Grid(const Headerchain&, std::span<const Header> prefix);
     friend Writer& operator<<(Writer&, const Grid&);
-    using Headervec::operator[];
-    HeaderView operator[](Batchslot s) const { return Headervec::operator[](s.index()); }
-    Batchslot slot_begin() const
+    friend bool operator==(const Grid& a, const Grid& b)
     {
-        return Batchslot(0);
+        return a.prefix_.data() == b.prefix_.data()
+            && a.prefix_.size() == b.prefix_.size()
+            && a.size_ == b.size_
+            && a.surplus_ == b.surplus_;
     }
-    Batchslot slot_end() const
+
+    class const_iterator {
+    public:
+        using value_type = HeaderView;
+        using difference_type = std::ptrdiff_t;
+        using iterator_category = std::forward_iterator_tag;
+        HeaderView operator*() const { return (*grid_)[index_]; }
+        const_iterator& operator++()
+        {
+            ++index_;
+            return *this;
+        }
+        bool operator==(const const_iterator&) const = default;
+
+    private:
+        friend class Grid;
+        const_iterator(const Grid* grid, size_t index)
+            : grid_(grid)
+            , index_(index)
+        {
+        }
+        const Grid* grid_ = nullptr;
+        size_t index_ = 0;
+    };
+
+    const_iterator begin() const { return const_iterator(this, 0); }
+    const_iterator end() const { return const_iterator(this, size_); }
+    HeaderView operator[](size_t index) const;
+    HeaderView operator[](Batchslot s) const { return (*this)[s.index()]; }
+    size_t size() const { return size_; }
+    size_t byte_size() const { return size_ * HeaderView::bytesize; }
+    Batchslot slot_begin() const { return Batchslot(0); }
+    Batchslot slot_end() const { return Batchslot(size_); }
+    std::optional<HeaderView> get_header(size_t id) const
     {
-        return Batchslot(Headervec::size());
+        if (id >= size_)
+            return {};
+        return (*this)[id];
     }
+    HeaderView first() const
+    {
+        assert(size_ > 0);
+        return (*this)[0];
+    }
+    HeaderView last() const
+    {
+        assert(size_ > 0);
+        return (*this)[size_ - 1];
+    }
+    HeaderView back() const { return last(); }
     [[nodiscard]] std::optional<ChainPin> back_pin() const
     {
-        if (size() > 0) {
+        if (size_ > 0) {
             return ChainPin { slot_end().offset(), last() };
         }
         return {};
     }
     bool valid_checkpoint() const;
+    void append(const GridDelta& delta);
+    void shrink(size_t elements);
+    void clear()
+    {
+        size_ = 0;
+        surplus_.clear();
+    }
+    void swap(Grid& other)
+    {
+        std::swap(prefix_, other.prefix_);
+        std::swap(size_, other.size_);
+        surplus_.swap(other.surplus_);
+    }
+
+private:
+    std::span<const Header> prefix_;
+    size_t size_ { 0 };
+    Headervec surplus_;
 };

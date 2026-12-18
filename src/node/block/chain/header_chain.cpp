@@ -1,6 +1,7 @@
 #include "header_chain.hpp"
 #include "api/types/shared.hpp"
 #include "block/chain/binary_forksearch.hpp"
+#include "block/header/grid_prefix.hpp"
 #include "block/header/view_inline.hpp"
 #include "crypto/hasher_sha256.hpp"
 #include "eventloop/types/conndata.hpp"
@@ -37,7 +38,7 @@ std::pair<Height, AppendMsg> Headerchain::apply_append(HeaderchainAppend&& updat
     finalPin = std::move(update.finalPin);
     initialize_worksum();
     assert(worksum > prevWorksum);
-    return { h, AppendMsg(length().nonzero_assert(), worksum, grid(batchOffset)) };
+    return { h, AppendMsg(length().nonzero_assert(), worksum, grid_delta(batchOffset)) };
 }
 
 HeaderchainFork Headerchain::get_fork(ShrinkInfo shrink, Descriptor descriptor) const
@@ -78,7 +79,7 @@ ForkMsg Headerchain::apply_fork(HeaderchainFork&& update)
         length().nonzero_assert(),
         worksum,
         update.shrink.length.add1(),
-        grid(batchOffset));
+        grid_delta(batchOffset));
 }
 
 void Headerchain::shrink(Height shrinkLength)
@@ -356,7 +357,12 @@ const Headerchain::HeaderViewNoHash Headerchain::operator[](NonzeroHeight h) con
     }
 }
 
-Grid Headerchain::grid(Batchslot begin) const
+Grid Headerchain::grid() const
+{
+    return Grid(*this, grid_prefix());
+}
+
+GridDelta Headerchain::grid_delta(Batchslot begin) const
 {
     return { *this, begin };
 }

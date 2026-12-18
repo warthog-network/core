@@ -1,33 +1,45 @@
 #include "block/chain/state.hpp"
 #include "communication/messages.hpp"
 
+namespace {
+
+bool valid_params(Height length, Worksum worksum, Batchslot slotEnd)
+{
+    return ((length == 0) == (worksum.is_zero())
+        && slotEnd.upper() > length
+        && slotEnd.offset() <= length);
+}
+}
+
 bool Descripted::valid()
 {
-    return ((_chainLength == 0) == (_worksum.is_zero())
-        && _grid.slot_end().upper() > _chainLength
-        && _grid.slot_end().offset() <= _chainLength);
+    return valid_params(_chainLength, _worksum, _grid.slot_end());
 }
 
 Descripted::Descripted(Descriptor descriptor, Height chainLength, Worksum worksum, Grid grid)
-        : descriptor(descriptor)
-        , _chainLength(chainLength)
-        , _worksum(worksum)
-        , _grid(grid) {
-            if (!valid()) {
-                throw Error(EINVDSC);
-            }
-        }
+    : descriptor(descriptor)
+    , _chainLength(chainLength)
+    , _worksum(worksum)
+    , _grid(grid)
+{
+    if (!valid()) {
+        throw Error(EINVDSC);
+    }
+}
 void Descripted::append_throw(const AppendMsg& msg)
 {
     if (worksum() >= msg.worksum() || chain_length() >= msg.newLength()) {
         throw Error(EAPPEND);
     }
-    _chainLength = msg.newLength();
-    _worksum = msg.worksum();
-    _grid.append(msg.grid());
-    if (!valid()) {
+    Height newLength = msg.newLength();
+    Worksum newWorksum = msg.worksum();
+    const Batchslot newSlotEnd = _grid.slot_end() + uint32_t(msg.grid().size());
+    if (!valid_params(newLength, newWorksum, newSlotEnd)) {
         throw Error(EAPPEND);
     }
+    _grid.append(msg.grid());
+    _chainLength = newLength;
+    _worksum = newWorksum;
 }
 
 void Descripted::deprecate()

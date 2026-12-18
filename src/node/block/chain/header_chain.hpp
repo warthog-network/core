@@ -113,7 +113,8 @@ public:
     Headerchain& operator=(Headerchain&&) = default;
     const HeaderViewNoHash operator[](NonzeroHeight) const;
     void throw_out_of_bounds(Height h) const;
-    Grid grid(Batchslot begin = Batchslot(0)) const;
+    Grid grid() const;
+    GridDelta grid_delta(Batchslot begin) const;
     const HeaderBatch* operator[](Batchslot bs) const
     {
         size_t index = bs.index();

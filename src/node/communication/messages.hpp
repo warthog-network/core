@@ -57,7 +57,7 @@ struct InitMsgV1 : public MsgCode<0> {
     Grid grid;
 };
 
-struct ForkMsg : public MsgCombine<1, Descriptor, NonzeroHeight, Worksum, NonzeroHeight, msg::ReadRest<Grid>> {
+struct ForkMsg : public MsgCombine<1, Descriptor, NonzeroHeight, Worksum, NonzeroHeight, msg::ReadRest<GridDelta>> {
     static constexpr size_t maxSize = 20000;
     using Base::Base;
     std::string log_str() const;
@@ -66,9 +66,9 @@ struct ForkMsg : public MsgCombine<1, Descriptor, NonzeroHeight, Worksum, Nonzer
     [[nodiscard]] const NonzeroHeight& chainLength() const { return get<1>(); }
     [[nodiscard]] const Worksum& worksum() const { return get<2>(); }
     [[nodiscard]] const NonzeroHeight& forkHeight() const { return get<3>(); }
-    [[nodiscard]] const msg::ReadRest<Grid>& grid() const { return get<4>(); }
+    [[nodiscard]] const msg::ReadRest<GridDelta>& grid() const { return get<4>(); }
 };
-struct AppendMsg : public MsgCombine<2, NonzeroHeight, Worksum, msg::ReadRest<Grid>> {
+struct AppendMsg : public MsgCombine<2, NonzeroHeight, Worksum, msg::ReadRest<GridDelta>> {
     using Base::Base;
     static constexpr size_t maxSize = 4 + 4 + 32 + 80 * 100;
 
@@ -349,7 +349,12 @@ struct PongV2Msg : public MsgCombineReply<29, serialization::Vector16<TCPPeeradd
     std::string log_str() const;
 };
 
-struct InitMsgV3 : public MsgCombine<30, Descriptor, SignedSnapshot::Priority, Height, Worksum, Grid, uint8_t> {
+struct InitMsgGrid : Grid {
+    explicit InitMsgGrid(Reader& r);
+    using Grid::Grid;
+};
+
+struct InitMsgV3 : public MsgCombine<30, Descriptor, SignedSnapshot::Priority, Height, Worksum, InitMsgGrid, uint8_t> {
     InitMsgV3(Reader& r);
     static constexpr size_t maxSize = 100000;
     std::string log_str() const;
@@ -358,7 +363,8 @@ struct InitMsgV3 : public MsgCombine<30, Descriptor, SignedSnapshot::Priority, H
     [[nodiscard]] auto& sp() const { return get<1>(); }
     [[nodiscard]] auto& chain_length() const { return get<2>(); }
     [[nodiscard]] auto& worksum() const { return get<3>(); }
-    [[nodiscard]] auto& grid() const { return get<4>(); }
+    [[nodiscard]] Grid& grid() { return get<4>(); }
+    [[nodiscard]] const Grid& grid() const { return get<4>(); }
     [[nodiscard]] auto rtc_enabled() const { return (get<5>() & 1) != 0; }
 };
 

@@ -1,4 +1,5 @@
 #include "messages.hpp"
+#include "block/header/grid_prefix.hpp"
 #include "communication/buffers/sndbuffer.hpp"
 #include "communication/messages.hpp"
 #include "eventloop/types/chainstate.hpp"
@@ -23,7 +24,7 @@ InitMsgV1::InitMsgV1(Reader& r)
     , sp(r)
     , chainLength(r)
     , worksum(r)
-    , grid(r)
+    , grid(r, grid_prefix())
 {
     if (grid.slot_end().upper() <= chainLength)
         throw Error(EGRIDMISMATCH);
@@ -36,8 +37,8 @@ std::string InitMsgV1::log_str() const
 }
 InitMsgGeneratorV1::operator Sndbuffer() const
 {
-    const size_t N = cs.headers().complete_batches().size();
-    size_t len = 4 + 2 + 4 + 4 + 32 + 4 + N * 80;
+    auto grid = cs.grid();
+    size_t len = 4 + 2 + 4 + 4 + 32 + 4 + grid.byte_size();
     auto& sp { cs.get_signed_snapshot_priority() };
     auto mw { MsgCode<InitMsgV1::msgcode>::gen_msg(len) };
     mw << cs.descriptor()
@@ -45,14 +46,14 @@ InitMsgGeneratorV1::operator Sndbuffer() const
        << sp.height
        << cs.headers().length()
        << cs.total_work()
-       << (uint32_t)(cs.headers().complete_batches().size() * 80)
-       << cs.grid().raw();
+       << (uint32_t)grid.byte_size()
+       << grid;
     return mw;
 }
 
 std::string InitMsgGeneratorV1::log_str() const
 {
-    return fmt::format("InitMsgV1, descriptor {}, length {}, worksum {}, grid size {}", cs.descriptor().value(), cs.headers().length().value(), cs.total_work().to_string(), cs.grid().size());
+    return fmt::format("InitMsgV1, descriptor {}, length {}, worksum {}, grid size {}", cs.descriptor().value(), cs.headers().length().value(), cs.total_work().to_string(), cs.headers().complete_batches().size());
 }
 
 std::string ForkMsg::log_str() const
@@ -245,6 +246,11 @@ Error PongV2Msg::check(const PingV2Msg& m) const
     return 0;
 }
 
+InitMsgGrid::InitMsgGrid(Reader& r)
+    : Grid(r, grid_prefix())
+{
+}
+
 InitMsgV3::InitMsgV3(Reader& r)
     : Base(r)
 {
@@ -260,8 +266,8 @@ std::string InitMsgV3::log_str() const
 
 InitMsgGeneratorV3::operator Sndbuffer() const
 {
-    const size_t N = cs.headers().complete_batches().size();
-    size_t len = 4 + 2 + 4 + 4 + 32 + 4 + N * 80 + 1;
+    auto grid = cs.grid();
+    size_t len = 4 + 2 + 4 + 4 + 32 + 4 + grid.byte_size() + 1;
     auto& sp { cs.get_signed_snapshot_priority() };
     auto mw { MsgCode<InitMsgV3::msgcode>::gen_msg(len) };
     mw << cs.descriptor()
@@ -269,15 +275,15 @@ InitMsgGeneratorV3::operator Sndbuffer() const
        << sp.height
        << cs.headers().length()
        << cs.total_work()
-       << (uint32_t)(cs.headers().complete_batches().size() * 80)
-       << cs.grid().raw()
+       << (uint32_t)grid.byte_size()
+       << grid
        << uint8_t(rtcEnabled);
     return mw;
 }
 
 std::string InitMsgGeneratorV3::log_str() const
 {
-    return fmt::format("InitMsgV3, descriptor {}, length {}, worksum {}, grid size {}", cs.descriptor().value(), cs.headers().length().value(), cs.total_work().to_string(), cs.grid().size());
+    return fmt::format("InitMsgV3, descriptor {}, length {}, worksum {}, grid size {}", cs.descriptor().value(), cs.headers().length().value(), cs.total_work().to_string(), cs.headers().complete_batches().size());
 }
 
 namespace {

@@ -1,18 +1,19 @@
-#include "grid_shapshot.hpp"
+#include "grid_prefix.hpp"
 #include "general/hex.hpp"
+#include "general/is_testnet.hpp"
 namespace {
 template <size_t N>
 constexpr std::array<Header, N> parse_grid_headers(std::array<std::string_view, N> hex_headers)
 {
     std::array<Header, N> headers;
-    for (size_t i = 0; i < N; ++i) {
-        headers[i] = Header(HexRef(hex_headers[i]));
+    auto out = headers.begin();
+    for (auto hex : hex_headers) {
+        *out++ = Header(HexRef(hex));
     }
     return headers;
 }
-}
 
-constexpr const GridPrefix GRIDPREFIX = parse_grid_headers(
+constexpr const auto mainnetGridPrefix = parse_grid_headers(
     std::to_array<std::string_view>(
         { "19f65d40c6bc02a16378712bd7652eaebc925955e96c0262641314520000000021c88fbd99f0d3369f7f1ad981e11b8c6f032e13d4ef28311226ea5c8574c3fe3635b32500000001649f78127c04d23d",
             "0e43cf390ca986fabbed37a33386b4ad73723d51fab291d12013351f0000000021d1c6076e52222fb8c83fe33d55c610482cd272b7789646710510df3ba37a4f55b30e4e0000000164a221eb03577627",
@@ -643,3 +644,12 @@ constexpr const GridPrefix GRIDPREFIX = parse_grid_headers(
             "e85861d4b4eca2d024137c944e1d79b7ad87d64ab5aa189aea560d65f16be4750a673d0d410ccc4cae02c8490e60017b339e5103394521bf5c3da9d466f6601ddeaec36d000000036b1ce1f34cfa9606",
             "c173a444aec98faff1fc7a11b136c998cfef87a52bdcde83f22320de5ec8b9570a6b89c3af1e4f3136778a4e181004efd8db3b74628a465e78999d9d3c597936dc844911000000036b1fa9d677d21bec",
             "e0554ba53557512c73e6bf915e6eb282f64b8f7a23dc89fc9aaff9a975ad508e0a6dead8f0a976cf80da89cfc4e61443d61c83a03e6f1835d92c4fa11fcd55334c14c7b8000000036b224bbe02d0231b" }));
+constexpr const std::array<Header, 0> testnetGridPrefix {};
+}
+
+std::span<const Header> grid_prefix()
+{
+    if (is_testnet())
+        return testnetGridPrefix;
+    return mainnetGridPrefix;
+}

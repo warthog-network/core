@@ -38,7 +38,7 @@ src= [
   './block/chain/range.cpp',
   './block/chain/signed_snapshot.cpp',
   './block/chain/state.cpp',
-  './block/header/grid_shapshot.cpp',
+  './block/header/grid_prefix.cpp',
   './block/header/batch.cpp',
   './block/header/shared_batch.cpp',
   './block/header/timestamprule.cpp',
