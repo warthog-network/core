@@ -2,6 +2,11 @@ project( 'Warthog', ['c','cpp'],
   version : '0.10.38',
   default_options : ['warning_level=3', 'cpp_std=c++23'])
 
+cpp_compiler = meson.get_compiler('cpp')
+if cpp_compiler.has_argument('-fconstexpr-steps=10000000')
+  add_project_arguments('-fconstexpr-steps=10000000', language : 'cpp')
+endif
+
 rtcstatic = []
 if host_machine.system() == 'windows'
   rtcstatic = '-DRTC_STATIC'
