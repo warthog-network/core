@@ -24,10 +24,8 @@ InitMsgV1::InitMsgV1(Reader& r)
     , sp(r)
     , chainLength(r)
     , worksum(r)
-    , grid(r, grid_prefix())
+    , grid(grid_prefix(), r)
 {
-    if (grid.slot_end().upper() <= chainLength)
-        throw Error(EGRIDMISMATCH);
     throw_if_inconsistent(chainLength, worksum);
 }
 
@@ -246,44 +244,69 @@ Error PongV2Msg::check(const PingV2Msg& m) const
     return 0;
 }
 
-InitMsgGrid::InitMsgGrid(Reader& r)
-    : Grid(r, grid_prefix())
-{
-}
-
 InitMsgV3::InitMsgV3(Reader& r)
-    : Base(r)
+    : descriptor(r)
+    , sp(r)
+    , chainLength(r)
+    , worksum(r)
+    , grid(r.span_4())
+    , rtcEnabled((r.uint8() & 1) != 0)
 {
-    if (grid().slot_end().upper() <= chain_length())
-        throw Error(EGRIDMISMATCH);
-    throw_if_inconsistent(chain_length(), worksum());
+    throw_if_inconsistent(chainLength, worksum);
 }
 
 std::string InitMsgV3::log_str() const
 {
-    return fmt::format("InitMsg3, descriptor {}, length {}, worksum {}, grid size {}", descriptor().value(), chain_length().value(), worksum().to_string(), grid().size());
+    return fmt::format("InitMsgV3, descriptor {}, length {}, worksum {}, grid size {}, transmitted {}", descriptor.value(), chainLength.value(), worksum.to_string(), chainLength.complete_batches(), grid.size());
 }
 
 InitMsgGeneratorV3::operator Sndbuffer() const
 {
-    auto grid = cs.grid();
-    size_t len = 4 + 2 + 4 + 4 + 32 + 4 + grid.byte_size() + 1;
+    const auto& hc = cs.headers();
+    const size_t total = hc.complete_batches().size();
+    const size_t start = grid_tail_start(tailSkip, total);
+    const auto tail = hc.last_element_vector(Batchslot(static_cast<uint32_t>(start)));
+    const size_t gridBytes = tail.size() * HeaderView::bytesize;
+    size_t len = 4 + 2 + 4 + 4 + 32 + 4 + gridBytes + 1;
     auto& sp { cs.get_signed_snapshot_priority() };
     auto mw { MsgCode<InitMsgV3::msgcode>::gen_msg(len) };
     mw << cs.descriptor()
        << sp.importance
        << sp.height
-       << cs.headers().length()
+       << hc.length()
        << cs.total_work()
-       << (uint32_t)grid.byte_size()
-       << grid
-       << uint8_t(rtcEnabled);
+       << (uint32_t)gridBytes;
+    for (const auto& hv : tail)
+        mw << hv;
+    mw << uint8_t(rtcEnabled);
     return mw;
 }
 
 std::string InitMsgGeneratorV3::log_str() const
 {
-    return fmt::format("InitMsgV3, descriptor {}, length {}, worksum {}, grid size {}", cs.descriptor().value(), cs.headers().length().value(), cs.total_work().to_string(), cs.headers().complete_batches().size());
+    return fmt::format("InitMsgV3, descriptor {}, length {}, worksum {}, grid size {}, tail skip {}", cs.descriptor().value(), cs.headers().length().value(), cs.total_work().to_string(), cs.headers().complete_batches().size(), tailSkip);
+}
+
+GridRequest::GridRequest(Reader& r)
+    : tailSkip(r.uint32())
+{
+}
+
+GridRequest::GridRequest(uint32_t tailSkip)
+    : tailSkip(tailSkip)
+{
+}
+
+GridRequest::operator Sndbuffer() const
+{
+    auto mw { MsgCode<GridRequest::msgcode>::gen_msg(4) };
+    mw << tailSkip;
+    return mw;
+}
+
+std::string GridRequest::log_str() const
+{
+    return fmt::format("GridRequest, tail skip {}", tailSkip);
 }
 
 namespace {

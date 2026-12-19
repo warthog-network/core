@@ -6,35 +6,6 @@
 #include <algorithm>
 #include <cstring>
 
-namespace {
-HeaderViewSpan header_span_from_reader(Reader& r)
-{
-    auto bytes = r.span_4();
-    if (bytes.size() % HeaderView::bytesize != 0)
-        throw Error(EINV_GRID);
-    return HeaderViewSpan(bytes);
-}
-
-auto last_element_vector(const Headerchain& hc, Batchslot begin)
-{
-    std::vector<HeaderView> v;
-    v.reserve(hc.complete_batches().size());
-    for (size_t i = begin.index(); i < hc.complete_batches().size(); ++i) {
-        auto& sb { hc.complete_batches()[i] };
-        v.push_back(sb.getBatch().last());
-    }
-    return v;
-}
-}
-
-Headervec::Headervec(const std::vector<HeaderView>& v)
-{
-    bytes.resize(80 * v.size());
-    for (size_t i = 0; i < v.size(); ++i) {
-        memcpy(bytes.data() + 80 * i, v[i].data(), v[i].size());
-    }
-}
-
 Worksum HeaderBatch::worksum(const Height offset, uint32_t maxElements) const
 { // OK
     const uint32_t s = std::min((uint32_t)size(), maxElements);
@@ -84,53 +55,77 @@ bool HeaderBatch::valid_inner_links()
     return true;
 }
 
-GridDelta::GridDelta(std::span<const uint8_t> s)
+GridHeaders::GridHeaders(GridSpan s)
 {
-    if (s.size() % HeaderView::bytesize != 0)
-        throw Error(EINV_GRID);
-    bytes.assign(s.begin(), s.end());
+    assign_nocheck(s.bytes());
 }
 
-GridDelta::GridDelta(const Headerchain& hc, Batchslot begin)
-    : Headervec(last_element_vector(hc, begin))
+GridHeaders::GridHeaders(const Headerchain& hc, Batchslot begin)
+{
+    for (size_t i = begin.index(); i < hc.complete_batches().size(); ++i) {
+        auto& sb { hc.complete_batches()[i] };
+        append(sb.getBatch().last());
+    }
+}
+
+Grid::Grid(std::span<const Header> prefix, GridSpan headers)
+    : Grid(prefix, headers, 0, headers.size())
 {
 }
 
-Writer& operator<<(Writer& w, const GridDelta& g)
+Grid::Grid(std::span<const Header> prefix, GridSpan received, size_t totalSize)
+    : Grid(prefix, received, grid_tail_start(grid_tail_skip(prefix.size()), totalSize), totalSize)
 {
-    return w << g.raw();
 }
 
-Grid::Grid(HeaderViewSpan headers, std::span<const Header> prefix)
+Grid::Grid(std::span<const Header> prefix, GridSpan received, size_t start, size_t size)
     : prefix_(prefix)
+    , size_(size)
 {
-    const size_t totalSize = headers.size();
-    const size_t prefixCount = std::min(totalSize, prefix_.size());
-    for (size_t i = 0; i < prefixCount; ++i) {
-        if (headers[i] != prefix_[i])
-            throw Error(EINV_GRID);
+    const size_t overlapEnd = std::min(size, prefix_.size());
+    if (start > overlapEnd || received.size() != size - start)
+        throw Error(EGRIDCOUNT);
+
+    // Validate received headers that overlap our hard-coded grid prefix.
+    // Full grids compare the entire overlap. Tail grids compare only the
+    // anchor header, or nothing when the prefix or grid is empty.
+    // The anchor is enough because each header commits to its parent through
+    // prevhash, so a matching anchor implies the whole prefix below it matches.
+    for (size_t i = 0; i < overlapEnd - start; ++i) {
+        if (received[i] != prefix_[start + i])
+            throw Error(EGRIDPREFIX);
     }
-    if (totalSize > prefix_.size()) {
-        const auto surplusBytes = headers.bytes().subspan(
-            prefix_.size() * HeaderView::bytesize);
-        surplus_.assign(surplusBytes.data(), surplusBytes.data() + surplusBytes.size());
-    }
-    size_ = totalSize;
+
+    // Save the received headers that extend beyond our prefix.
+    if (size > prefix_.size())
+        surplus_ = received.tail(prefix_.size() - start);
 }
 
-Grid::Grid(Reader& r, std::span<const Header> prefix)
-    : Grid(header_span_from_reader(r), prefix)
+size_t grid_tail_skip(size_t prefixCount)
+{
+    return prefixCount == 0 ? 0 : prefixCount - 1;
+}
+
+size_t grid_tail_start(size_t tailSkip, size_t size)
+{
+    if (size == 0)
+        return 0;
+    return std::min(tailSkip, size - 1);
+}
+
+Grid::Grid(std::span<const Header> prefix, Reader& r)
+    : Grid(prefix, GridSpan(r.span_4()))
 {
 }
 
-Grid::Grid(const Headerchain& hc, std::span<const Header> prefix)
+Grid::Grid(std::span<const Header> prefix, const Headerchain& hc)
     : prefix_(prefix)
 {
     const auto& batches = hc.complete_batches();
     const size_t N1 = std::min(batches.size(), prefix_.size());
     for (size_t i = 0; i < N1; ++i) {
         if (batches[i].getBatch().last() != prefix_[i])
-            throw Error(EINV_GRID);
+            throw Error(EGRIDPREFIX);
     }
     if (batches.size() > prefix_.size()) {
         for (const auto& batch : std::span(batches).subspan(prefix_.size())) {
@@ -159,7 +154,7 @@ void Grid::append(const GridDelta& delta)
     for (size_t slot = firstSlot; slot < prefixEnd; ++slot) {
         const size_t deltaIndex = slot - firstSlot;
         if (delta[deltaIndex] != prefix_[slot])
-            throw Error(EINV_GRID);
+            throw Error(EGRIDPREFIX);
     }
     if (endSlot > prefix_.size()) {
         const size_t skip = firstSlot < prefix_.size() ? prefix_.size() - firstSlot : 0;
@@ -185,12 +180,4 @@ bool Grid::valid_checkpoint() const
     auto cp = GridPin::checkpoint();
     return is_testnet() || (!cp)
         || (cp->slot < slot_end() && cp->finalHeader == operator[](cp->slot));
-}
-
-Writer& operator<<(Writer& w, const Grid& g)
-{
-    const size_t N = std::min(g.size(), g.prefix_.size());
-    for (const auto& header : g.prefix_.first(N))
-        w << header;
-    return w << g.surplus_;
 }

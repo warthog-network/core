@@ -89,9 +89,8 @@ struct HeaderRequest : public BatchreqMsg, public IsRequest {
         Batchslot bs(range.first());
         const HeaderBatch* b = (*pinnedChain)[bs];
         assert(b);
-        auto begin = b->begin();
-        auto end = begin + (range.first() - bs.lower());
-        prefix.assign(begin, end);
+        const size_t offset = range.first().value() - bs.lower().value();
+        prefix.assign(HeaderSpan({b->data(), offset * HeaderView::bytesize}));
 
         bool isUpper = Batchslot(range.last()).upper() == range.last();
         assert(isUpper != is_partial_request());

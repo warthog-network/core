@@ -5,6 +5,7 @@
 #include "api/types/shared.hpp"
 #include "block/chain/header_chain.hpp"
 #include "block/header/batch.hpp"
+#include "block/header/grid_prefix.hpp"
 #include "block/header/view.hpp"
 #include "chainserver/server.hpp"
 #include "communication/buffers/sndbuffer.hpp"
@@ -30,6 +31,9 @@ using SubscriptionEvent = subscription::events::Event;
 
 using namespace std::chrono_literals;
 namespace TimerEvent = eventloop::timer_events;
+
+static_assert(NodeVersion::our_version() >= gridExchangeVersion, "build must report at least gridExchangeVersion");
+
 namespace {
 bool rtc_enabled(Conref c)
 {
@@ -368,7 +372,8 @@ void Eventloop::update_chain(Append&& m)
         } catch (ChainError e) {
             close(c, e);
         }
-        c.send(msg);
+        if (c->initSent)
+            c.send(msg);
     }
     //  broadcast new snapshot
     for (auto c : connections.initialized())
@@ -386,7 +391,8 @@ void Eventloop::update_chain(Fork&& fork)
         try {
             if (c.initialized())
                 c->chain.on_consensus_fork(msg.forkHeight(), chains);
-            c.send(msg);
+            if (c->initSent)
+                c.send(msg);
         } catch (ChainError e) {
             close(c, e);
         }
@@ -416,7 +422,8 @@ void Eventloop::update_chain(RollbackData&& rd)
         for (auto c : connections.all()) {
             if (c.initialized())
                 c->chain.on_consensus_shrink(chains);
-            c.send(*msg);
+            if (c->initSent)
+                c.send(*msg);
         }
     }
     headerDownload.on_signed_snapshot_update();
@@ -1076,9 +1083,14 @@ void Eventloop::send_request(Conref c, const T& req)
 
 void Eventloop::send_init(Conref cr)
 {
-    if (cr.protocol().v1() || cr.protocol().v2()) {
+    if (cr.protocol().grid_exchange()) {
+        cr->gridRequestSent = true;
+        cr.send(GridRequest(static_cast<uint32_t>(grid_tail_skip(grid_prefix().size()))));
+    } else if (cr.protocol().v1() || cr.protocol().v2()) {
+        cr->initSent = true;
         cr.send(InitMsgGeneratorV1(consensus()));
     } else {
+        cr->initSent = true;
         cr.send(InitMsgGeneratorV3(consensus(), config().node.enableWebRTC));
     }
 }
@@ -1177,14 +1189,17 @@ void Eventloop::process_message(Conref cr, Rcvbuffer& msg)
 
     auto m { msg.parse() };
     bool isInit = holds_alternative<InitMsgV1>(m) || holds_alternative<InitMsgV3>(m);
-    // first message must be of type INIT (is_init() is only initially true)
+    bool isGridRequest = holds_alternative<GridRequest>(m);
+    // first message must be of type INIT or GRID REQUEST (is_init() is only initially true)
     if (cr.job().awaiting_init()) {
-        if (!isInit)
+        if (!isInit && !isGridRequest)
             throw Error(ENOINIT);
         dispatch_message(cr, std::move(m));
     } else {
         if (isInit)
             throw Error(EINVINIT);
+        if (isGridRequest)
+            throw Error(EUNREQUESTED);
         cr->throttleQueue.insert(std::move(m), timerSystem, cr.id());
     }
 }
@@ -1227,12 +1242,54 @@ void Eventloop::handle_msg(Conref c, InitMsgV1&& m)
 
 void Eventloop::handle_msg(Conref c, InitMsgV3&& m)
 {
-    log_communication("{} handle init: height {}, work {}", c.str(), m.chain_length().value(), m.worksum().getdouble());
-    if (c.protocol().v1() || c.protocol().v2()) // must have at least version 3 for this message type
+    log_communication("{} handle init: height {}, work {}", c.str(), m.chainLength.value(), m.worksum.getdouble());
+    if (c.protocol().v1() || c.protocol().v2())
         throw Error(EINITV3);
+    if (c->initReceived)
+        throw Error(EINVINIT);
+    if (c.protocol().grid_exchange())
+        handle_init_tail(c, m);
+    else
+        handle_init_full(c, m);
+}
+
+void Eventloop::handle_init_full(Conref c, const InitMsgV3& m)
+{
+    Grid grid { grid_prefix(), m.grid };
+    complete_init(c, m, std::move(grid));
+}
+
+void Eventloop::handle_init_tail(Conref c, const InitMsgV3& m)
+{
+    if (!c->gridRequestSent)
+        throw Error(EUNREQUESTED);
+    Grid grid { grid_prefix(), m.grid, m.chainLength.complete_batches() };
+    complete_init(c, m, std::move(grid));
+}
+
+void Eventloop::complete_init(Conref c, const InitMsgV3& m, Grid grid)
+{
+    c->rtcState.enanabled = m.rtcEnabled;
+    c->chain.initialize(m, std::move(grid), chains);
+    c->initReceived = true;
+    if (c->initSent)
+        finish_init(c);
+}
+
+void Eventloop::handle_msg(Conref c, GridRequest&& m)
+{
+    log_communication("{} handle grid request: tail skip {}", c.str(), m.tailSkip);
+    if (!c.protocol().grid_exchange() || !c->gridRequestSent || c->initSent)
+        throw Error(EUNREQUESTED);
+    c->initSent = true;
+    c.send(InitMsgGeneratorV3(consensus(), config().node.enableWebRTC, m.tailSkip));
+    if (c->initReceived)
+        finish_init(c);
+}
+
+void Eventloop::finish_init(Conref c)
+{
     c.job().reset_notexpired<AwaitInit>(timerSystem);
-    c->rtcState.enanabled = m.rtc_enabled();
-    c->chain.initialize(m, chains);
     if (auto o { headerDownload.insert(c) }) {
         close(*o);
         return;
@@ -1418,7 +1475,7 @@ void Eventloop::handle_msg(Conref cr, BatchrepMsg&& m)
 
     // save batch
     if (m.batch().size() < req.minReturn || m.batch().size() > req.max_return()) {
-        close(ChainOffender(EBATCHSIZE3, req.selector().startHeight, cr.id()));
+        close(ChainOffender(EBATCHSIZERANGE, req.selector().startHeight, cr.id()));
         return;
     }
     if (!req.isLoadtest) {

@@ -79,7 +79,6 @@
     XX(78, EFORKHEIGHT, "Invalid fork height")                                     \
     XX(79, EPROBEHEIGHT, "Invalid probe height")                                   \
     XX(80, EBATCHHEIGHT, "Invalid batch height")                                   \
-    XX(81, EGRIDMISMATCH, "Grid mismatch")                                         \
     XX(82, ESELFSEND, "Self send transaction not allowed")                         \
     XX(83, EBLOCKVERSION, "Unsupported block version")                             \
     XX(84, EZEROAMOUNT, "Transactions cannot send 0 tokens")                       \
@@ -94,7 +93,6 @@
     XX(93, EINV_TXREQ, "Invalid tx request")                                       \
     XX(94, EINV_ARGS, "Invalid API arguments")                                     \
     XX(95, EINV_TXREP, "Invalid tx reply")                                         \
-    XX(96, EINV_INITGRID, "Invalid grid in init message")                          \
     XX(97, EINV_HEADERVEC, "Invalid header vector")                                \
     XX(98, EINV_BLOCKREPSIZE, "Invalid block reply size")                          \
     XX(99, EINV_RTCOFFER, "Invalid SDP offer forward request")                     \
@@ -132,6 +130,8 @@
     XX(132, ENOPOOL, "No pool liquidity")                                          \
     XX(133, ERTCDISABLED, "WebRTC disabled, cannot receive message")               \
     XX(134, EIDPOLICY, "Block transaction id policy violated")                     \
+    XX(176, EGRIDPREFIX, "Grid prefix mismatch")                                   \
+    XX(177, EGRIDCOUNT, "Grid header count mismatch")                              \
     XX(179, EINV_WART, "Invalid WART amount")                                      \
     XX(180, EINV_SUPPLY, "Invalid asset supply")                                   \
     XX(181, ETXTYPESTATE, "Transaction type invalid at current chain state")       \
@@ -151,14 +151,14 @@
     XX(195, EINVBUY, "Invalid buy value")                                          \
     XX(196, ETOKENDECIMALS, "Invalid token decimals")                              \
     XX(197, EINVSIG, "Invalid signature")                                          \
-    XX(198, EBATCHSIZE2, "Invalid batch size")                                     \
-    XX(199, EBATCHSIZE3, "Invalid batch size")                                     \
+    XX(198, EINCOMPLETEBATCH, "Incomplete batch in response")                      \
+    XX(199, EBATCHSIZERANGE, "Batch response size outside requested range")       \
     /*200 - 299: Errors not leading to ban*/                                       \
     XX(200, ERTCNOSIGNAL, "WebRTC signaling server was closed (offer)")            \
     XX(201, ERTCNOSIGNAL2, "WebRTC signaling server was closed (answer)")          \
-    XX(202, EMSGINTEGRITY0, "Message integrity check 0 failed")                       \
-    XX(203, EMSGINTEGRITY1, "Message integrity check 1 failed")                       \
-    XX(204, EMSGINTEGRITY2, "Message integrity check 2 failed")                       \
+    XX(202, EMSGINTEGRITY0, "Message integrity check 0 failed")                    \
+    XX(203, EMSGINTEGRITY1, "Message integrity check 1 failed")                    \
+    XX(204, EMSGINTEGRITY2, "Message integrity check 2 failed")                    \
     XX(206, ESTARTWEBSOCK, "Error while starting websocket connection")            \
     XX(207, EWEBSOCK, "Error while in websocket connection")                       \
     XX(208, ERTCOWNIP, "Own announced IP not present in ")                         \
@@ -195,7 +195,7 @@
     XX(321, EINVARGCOMB, "Invalid argument combination")                           \
     XX(322, ERANGETOOBIG, "Specified result range too big")                        \
     XX(323, EINVRANGE, "Specified range invalid")                                  \
-    XX(324, EAPINOTENABLED, "API method not enabled")                          \
+    XX(324, EAPINOTENABLED, "API method not enabled")                              \
     XX(325, EHASHRATEINTERVAL, "Hashrate estimate needs at least 2 block times")   \
     XX(1000, ESIGTERM, "Received SIGTERM")                                         \
     XX(1001, ESIGHUP, "Received SIGHUP")                                           \

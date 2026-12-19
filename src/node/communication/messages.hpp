@@ -36,9 +36,11 @@ struct InitMsgGeneratorV1 {
 struct InitMsgGeneratorV3 {
     const ConsensusSlave& cs;
     bool rtcEnabled;
-    InitMsgGeneratorV3(const ConsensusSlave& cs, bool rtcEnabled)
+    uint32_t tailSkip;
+    InitMsgGeneratorV3(const ConsensusSlave& cs, bool rtcEnabled, uint32_t tailSkip = 0)
         : cs(cs)
         , rtcEnabled(rtcEnabled)
+        , tailSkip(tailSkip)
     {
     }
     operator Sndbuffer() const;
@@ -349,23 +351,19 @@ struct PongV2Msg : public MsgCombineReply<29, serialization::Vector16<TCPPeeradd
     std::string log_str() const;
 };
 
-struct InitMsgGrid : Grid {
-    explicit InitMsgGrid(Reader& r);
-    using Grid::Grid;
-};
-
-struct InitMsgV3 : public MsgCombine<30, Descriptor, SignedSnapshot::Priority, Height, Worksum, InitMsgGrid, uint8_t> {
+struct InitMsgV3 : public MsgCode<30> {
     InitMsgV3(Reader& r);
     static constexpr size_t maxSize = 100000;
     std::string log_str() const;
 
-    [[nodiscard]] auto& descriptor() const { return get<0>(); }
-    [[nodiscard]] auto& sp() const { return get<1>(); }
-    [[nodiscard]] auto& chain_length() const { return get<2>(); }
-    [[nodiscard]] auto& worksum() const { return get<3>(); }
-    [[nodiscard]] Grid& grid() { return get<4>(); }
-    [[nodiscard]] const Grid& grid() const { return get<4>(); }
-    [[nodiscard]] auto rtc_enabled() const { return (get<5>() & 1) != 0; }
+    Descriptor descriptor;
+    SignedSnapshot::Priority sp;
+    Height chainLength;
+    Worksum worksum;
+    // View into the receive buffer; valid only during synchronous dispatch
+    // (InitMsgV3 is never stored or queued).
+    GridSpan grid;
+    bool rtcEnabled;
 };
 
 struct TxrepMsg : public MsgCombineReply<31, msg::VectorRest<msg::Optional<TransactionMessage>>> {
@@ -378,8 +376,18 @@ struct TxrepMsg : public MsgCombineReply<31, msg::VectorRest<msg::Optional<Trans
     std::string log_str() const;
 };
 
+struct GridRequest : public MsgCode<32> {
+    GridRequest(Reader& r);
+    explicit GridRequest(uint32_t tailSkip);
+    static constexpr size_t maxSize = 4;
+    operator Sndbuffer() const;
+    std::string log_str() const;
+
+    uint32_t tailSkip;
+};
+
 namespace msg {
 [[nodiscard]] size_t size_bound(uint8_t msgtype);
 
-using Msg = std::variant<InitMsgV1, ForkMsg, AppendMsg, SignedPinRollbackMsg, PingMsg, PongMsg, BatchreqMsg, BatchrepMsg, ProbereqMsg, ProberepMsg, BlockreqMsg, BlockrepMsg, TxnotifyMsg, TxreqMsg, LegacyTxrepMsg, LeaderMsg, RTCIdentity, RTCQuota, RTCSignalingList, RTCRequestForwardOffer, RTCForwardedOffer, RTCRequestForwardAnswer, RTCForwardOfferDenied, RTCForwardedAnswer, RTCVerificationOffer, RTCVerificationAnswer, PingV2Msg, PongV2Msg, InitMsgV3, TxrepMsg>;
+using Msg = std::variant<InitMsgV1, ForkMsg, AppendMsg, SignedPinRollbackMsg, PingMsg, PongMsg, BatchreqMsg, BatchrepMsg, ProbereqMsg, ProberepMsg, BlockreqMsg, BlockrepMsg, TxnotifyMsg, TxreqMsg, LegacyTxrepMsg, LeaderMsg, RTCIdentity, RTCQuota, RTCSignalingList, RTCRequestForwardOffer, RTCForwardedOffer, RTCRequestForwardAnswer, RTCForwardOfferDenied, RTCForwardedAnswer, RTCVerificationOffer, RTCVerificationAnswer, PingV2Msg, PongV2Msg, InitMsgV3, TxrepMsg, GridRequest>;
 }

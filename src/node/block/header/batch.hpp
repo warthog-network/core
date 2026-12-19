@@ -3,7 +3,6 @@
 #include "block/header/header.hpp"
 #include "general/errors.hpp"
 #include "general/fwd.hpp"
-#include "header_view_span.hpp"
 #include <cstddef>
 #include <iterator>
 #include <span>
@@ -12,137 +11,267 @@
 class Worksum;
 class Writer;
 class Headerchain;
-class Headervec {
+
+class HeaderSpanBase {
 public:
-    Headervec() { }
-    Headervec(const std::vector<HeaderView>& v);
-    Headervec(std::span<const uint8_t> s)
-    {
-        if (s.size() % HeaderView::bytesize)
-            throw Error(EINV_HEADERVEC);
-        if (s.size() > HeaderView::bytesize * HEADERBATCHSIZE)
-            throw Error(EBATCHSIZE);
-        bytes.assign(s.begin(), s.end());
-    }
-    Headervec(std::vector<uint8_t>&& b)
-        : bytes(std::move(b))
-    {
-        assert(bytes.size() % 80 == 0);
-    }
-    Headervec(const uint8_t* begin, const uint8_t* end)
-        : bytes(begin, end)
-    {
-        assert(begin <= end);
-        assert(((end - begin) % 80) == 0);
-    }
-    void assign(const uint8_t* begin, const uint8_t* end)
-    {
-        assert(begin <= end);
-        assert(((end - begin) % 80) == 0);
-        bytes.assign(begin, end);
-    }
     class const_iterator {
     public:
-        const_iterator(const const_iterator&) = default;
-        HeaderView operator*() { return HeaderView(pos); }
+        using value_type = HeaderView;
+        using difference_type = std::ptrdiff_t;
+        using iterator_category = std::random_access_iterator_tag;
+        using iterator_concept = std::random_access_iterator_tag;
+
+        const_iterator() = default;
+        HeaderView operator*() const { return HeaderView(ptr_); }
+        HeaderView operator[](difference_type n) const
+        {
+            return HeaderView(ptr_ + n * stride);
+        }
         const_iterator& operator++()
         {
-            pos += HeaderView::size();
+            ptr_ += stride;
             return *this;
         }
-        const_iterator operator+(size_t i)
+        const_iterator operator++(int)
         {
-            return pos + i * HeaderView::size();
+            auto tmp { *this };
+            ++(*this);
+            return tmp;
         }
-        auto operator->() { return Helper { HeaderView { pos } }; }
+        const_iterator& operator--()
+        {
+            ptr_ -= stride;
+            return *this;
+        }
+        const_iterator operator--(int)
+        {
+            auto tmp { *this };
+            --(*this);
+            return tmp;
+        }
+        const_iterator& operator+=(difference_type n)
+        {
+            ptr_ += n * stride;
+            return *this;
+        }
+        const_iterator& operator-=(difference_type n)
+        {
+            ptr_ -= n * stride;
+            return *this;
+        }
+        friend const_iterator operator+(const_iterator it, difference_type n)
+        {
+            return it += n;
+        }
+        friend const_iterator operator+(difference_type n, const_iterator it)
+        {
+            return it += n;
+        }
+        friend const_iterator operator-(const_iterator it, difference_type n)
+        {
+            return it -= n;
+        }
+        friend difference_type operator-(const const_iterator& a, const const_iterator& b)
+        {
+            if (a.ptr_ == b.ptr_)
+                return 0;
+            return (a.ptr_ - b.ptr_) / stride;
+        }
+        bool operator==(const const_iterator&) const = default;
         auto operator<=>(const const_iterator&) const = default;
 
     private:
-        friend class Headervec;
-        const_iterator(const uint8_t* pos)
-            : pos(pos)
+        friend class HeaderSpanBase;
+        static constexpr difference_type stride { static_cast<difference_type>(HeaderView::bytesize) };
+        explicit const_iterator(const uint8_t* ptr)
+            : ptr_(ptr)
         {
         }
-        struct Helper {
-            HeaderView* operator->() { return &hv; }
-            HeaderView hv;
-        };
-        const uint8_t* pos;
+        const uint8_t* ptr_ = nullptr;
     };
-    void assign(const_iterator begin, const_iterator end)
-    {
-        assign(begin.pos, end.pos);
-    }
-    const_iterator begin() const { return bytes.data(); }
-    const_iterator end() const { return bytes.data() + bytes.size(); }
 
+    size_t size() const { return bytes_.size() / HeaderView::bytesize; }
+    bool empty() const { return bytes_.empty(); }
+    HeaderView operator[](size_t index) const
+    {
+        assert(index < size());
+        return HeaderView(bytes_.data() + index * HeaderView::bytesize);
+    }
+    const_iterator begin() const { return const_iterator(bytes_.data()); }
+    const_iterator end() const
+    {
+        return const_iterator(bytes_.empty() ? bytes_.data() : bytes_.data() + bytes_.size());
+    }
+    std::span<const uint8_t> bytes() const { return bytes_; }
+
+protected:
+    HeaderSpanBase tail(size_t offset) const
+    {
+        return HeaderSpanBase { bytes_.subspan(offset * HeaderView::bytesize) };
+    }
+    static HeaderSpanBase from_bytes_throw(std::span<const uint8_t> bytes, Error e)
+    {
+        if (bytes.size() % HeaderView::bytesize != 0)
+            throw e;
+        return HeaderSpanBase(bytes);
+    }
+
+private:
+    HeaderSpanBase(std::span<const uint8_t> bytes)
+        : bytes_(bytes)
+    {
+    }
+
+private:
+    std::span<const uint8_t> bytes_;
+};
+
+class HeaderSpan : public HeaderSpanBase {
+public:
+    HeaderSpan(std::span<const uint8_t> bytes)
+        : HeaderSpanBase(from_bytes_throw(bytes, EINV_HEADERVEC))
+    {
+    }
+};
+
+class GridSpan : public HeaderSpanBase {
+private:
+    GridSpan(HeaderSpanBase h)
+        : HeaderSpanBase(h)
+    {
+    }
+
+public:
+    GridSpan(std::span<const uint8_t> bytes)
+        : GridSpan(from_bytes_throw(bytes, EINV_GRID))
+    {
+    }
+    GridSpan tail(size_t offset) const
+    {
+        return GridSpan { HeaderSpanBase::tail(offset) };
+    }
+};
+
+class HeadervecBase {
+public:
     void shrink(size_t elements)
     {
         size_t newsize = elements * 80;
-        assert(newsize <= bytes.size());
-        bytes.resize(newsize);
+        assert(newsize <= bytes_.size());
+        bytes_.resize(newsize);
     }
-    const std::vector<uint8_t>& raw() const { return bytes; }
-    const uint8_t* data() const { return bytes.data(); }
-    size_t size() const { return bytes.size() / 80; }
+    void clear() { bytes_.clear(); }
+    size_t size() const { return bytes_.size() / 80; }
     inline HeaderView operator[](size_t i) const
     {
-        auto pos = bytes.data() + i * 80;
-        assert(bytes.size() >= (i + 1) * 80);
+        auto pos = bytes_.data() + i * 80;
+        assert(bytes_.size() >= (i + 1) * 80);
         return HeaderView(pos);
     }
-    inline HeaderView last() const
+    bool operator==(const HeadervecBase& b) const { return bytes_ == b.bytes_; }
+    size_t byte_size() const
     {
-        assert(bytes.size() >= 80);
-        return HeaderView(bytes.data() + size() * 80 - 1 * 80);
+        return bytes_.size();
     }
-    inline HeaderView first() const { return HeaderView(bytes.data()); }
-    bool operator==(const Headervec& b) const { return bytes == b.bytes; }
-    std::optional<HeaderView> get_header(size_t id) const
+    const auto& bytes() const { return bytes_; }
+
+    friend auto&& operator<<(RawSerializer auto&& s, const HeadervecBase& hv)
     {
-        size_t offset = id * 80;
-        if (bytes.size() < offset + 80)
-            return {};
-        return HeaderView { bytes.data() + offset };
+        return FWD(s << hv.bytes_);
+    };
+    const std::vector<uint8_t>& raw() const { return bytes_; }
+
+protected:
+    HeadervecBase() = default;
+    void assign_nocheck(std::span<const uint8_t> s)
+    {
+        assert((s.size() % 80) == 0);
+        bytes_.assign(s.begin(), s.end());
     }
-    void swap(Headervec& b) { bytes.swap(b.bytes); };
-    HeaderView back() const
+    void append_raw(HeaderView hv)
     {
-        return HeaderView(bytes.data() + bytes.size() - 80);
+        bytes_.insert(bytes_.end(), hv.data(), hv.data() + 80);
+    }
+    void append_raw(HeaderSpan s)
+    {
+        bytes_.insert(bytes_.end(), s.bytes().begin(), s.bytes().end());
+    }
+
+    std::vector<uint8_t> bytes_;
+};
+
+class Headervec : public HeadervecBase {
+public:
+    Headervec() = default;
+    void append(HeaderView hv) { append_raw(hv); }
+};
+
+class HeaderBatch : public HeadervecBase {
+public:
+    HeaderBatch() = default;
+    HeaderBatch(const HeaderBatch&) = default;
+    HeaderBatch(HeaderBatch&&) noexcept = default;
+    HeaderBatch& operator=(const HeaderBatch&) = default;
+    HeaderBatch& operator=(HeaderBatch&&) noexcept = default;
+
+    operator HeaderSpan() const { return HeaderSpan(bytes()); }
+    explicit HeaderBatch(HeaderSpan s)
+    {
+        assign(s);
+    }
+    explicit HeaderBatch(std::vector<uint8_t>&& b)
+    {
+        check_bytesize_throw(b.size());
+        bytes_ = std::move(b);
+    }
+    void assign(HeaderSpan s)
+    {
+        check_max_elements_throw(s.size());
+        assign_nocheck(s.bytes());
     }
     void append(HeaderView hv)
     {
-        bytes.insert(bytes.end(), hv.data(), hv.data() + 80);
+        check_max_elements_throw(size() + 1);
+        append_raw(hv);
     }
-    void append(const Headervec& b)
+    void append(HeaderSpan s)
     {
-        bytes.insert(bytes.end(), b.bytes.begin(), b.bytes.end());
+        check_max_elements_throw(s.size() + size());
+        append_raw(s.bytes());
     }
-    void clear() { bytes.clear(); }
-    size_t byte_size() const
+    const uint8_t* data() const { return bytes_.data(); }
+    std::optional<HeaderView> get_header(size_t id) const
     {
-        return bytes.size();
+        size_t offset = id * 80;
+        if (bytes_.size() < offset + 80)
+            return {};
+        return HeaderView { bytes_.data() + offset };
     }
-
-    friend auto&& operator<<(RawSerializer auto&& s, const Headervec& hv){
-        return FWD(s << hv.bytes);
-    };
-
-
-protected:
-    friend class HeaderVecRegistry;
-    std::vector<uint8_t> bytes;
-};
-
-class HeaderBatch : public Headervec {
-public:
-    using Headervec::Headervec;
+    HeaderView last() const
+    {
+        assert(bytes_.size() >= 80);
+        return HeaderView(bytes_.data() + bytes_.size() - 80);
+    }
+    HeaderView back() const { return last(); }
     bool complete() const { return size() == HEADERBATCHSIZE; }
     Worksum worksum(Height offset, uint32_t maxElements = HEADERBATCHSIZE) const;
     bool valid_inner_links();
+
+private:
+    static void check_max_elements_throw(size_t n)
+    {
+        if (n > HEADERBATCHSIZE)
+            throw Error(EBATCHSIZE);
+    }
+    static void check_bytesize_throw(size_t bytes)
+    {
+        if (bytes % HeaderView::bytesize)
+            throw Error(EINV_HEADERVEC);
+        check_max_elements_throw(bytes / HeaderView::bytesize);
+    }
 };
 
-class HeaderSpan {
+class HeaderOffsetSpan {
     struct HeightHeader : public HeaderView {
         const NonzeroHeight height;
         HeightHeader(HeaderView hv, NonzeroHeight h)
@@ -155,12 +284,12 @@ class HeaderSpan {
         const size_t numElements;
     };
     struct Iterator {
-        Iterator(const HeaderSpan& b, size_t i)
+        Iterator(const HeaderOffsetSpan& b, size_t i)
             : b(b)
             , index(i)
         {
         }
-        const HeaderSpan& b;
+        const HeaderOffsetSpan& b;
         uint32_t index;
         void operator++()
         {
@@ -177,7 +306,7 @@ class HeaderSpan {
         }
     };
 
-    HeaderSpan(const HeaderSpan& hr, Height begin)
+    HeaderOffsetSpan(const HeaderOffsetSpan& hr, Height begin)
         : batchOffset(hr.batchOffset)
         , batch(hr.batch)
     {
@@ -186,11 +315,11 @@ class HeaderSpan {
     }
 
 public:
-    HeaderSpan sub_range(Height begin)
+    HeaderOffsetSpan tail(Height begin)
     {
         return { *this, begin };
     }
-    HeaderSpan(Batchslot s, const HeaderBatch& b)
+    HeaderOffsetSpan(Batchslot s, const HeaderBatch& b)
         : batchOffset(s.offset())
         , batch(b)
     {
@@ -226,20 +355,36 @@ private:
     const HeaderBatch& batch;
 };
 
-class GridDelta : public Headervec {
+// requested skip amount for a peer that holds prefixCount headers
+size_t grid_tail_skip(size_t prefixCount);
+// first grid index sent for a requested tailSkip
+size_t grid_tail_start(size_t tailSkip, size_t size);
+
+class GridHeaders : public Headervec {
 public:
-    GridDelta() = default;
-    GridDelta(std::span<const uint8_t> s);
-    GridDelta(const Headerchain&, Batchslot begin);
-    friend Writer& operator<<(Writer&, const GridDelta&);
+    GridHeaders() = default;
+    GridHeaders(GridSpan s);
+    GridHeaders(const Headerchain&, Batchslot begin);
+};
+
+class GridDelta : public GridHeaders {
+public:
+    using GridHeaders::GridHeaders;
 };
 
 class Grid {
 public:
-    Grid(HeaderViewSpan headers, std::span<const Header> prefix);
-    Grid(Reader& r, std::span<const Header> prefix);
-    Grid(const Headerchain&, std::span<const Header> prefix);
-    friend Writer& operator<<(Writer&, const Grid&);
+    Grid(std::span<const Header> prefix, GridSpan headers);
+    Grid(std::span<const Header> prefix, GridSpan received, size_t totalSize);
+    Grid(std::span<const Header> prefix, Reader& r);
+    Grid(std::span<const Header> prefix, const Headerchain&);
+    void serialize(RawSerializer auto& s) const
+    {
+        const size_t N = std::min(size(), prefix_.size());
+        for (const auto& header : prefix_.first(N))
+            s << header;
+        s << surplus_;
+    }
     friend bool operator==(const Grid& a, const Grid& b)
     {
         return a.prefix_.data() == b.prefix_.data()
@@ -312,15 +457,10 @@ public:
         size_ = 0;
         surplus_.clear();
     }
-    void swap(Grid& other)
-    {
-        std::swap(prefix_, other.prefix_);
-        std::swap(size_, other.size_);
-        surplus_.swap(other.surplus_);
-    }
 
 private:
+    Grid(std::span<const Header> prefix, GridSpan received, size_t start, size_t totalSize);
     std::span<const Header> prefix_;
     size_t size_ { 0 };
-    Headervec surplus_;
+    GridHeaders surplus_;
 };

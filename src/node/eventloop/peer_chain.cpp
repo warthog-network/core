@@ -6,7 +6,7 @@
 void PeerChain::initialize(const InitMsgV1& msg, const StageAndConsensus& sac)
 {
     if (msg.chainLength.complete_batches() != msg.grid.size()) {
-        throw Error(EINV_INITGRID);
+        throw Error(EGRIDCOUNT);
     }
     desc = std::make_shared<Descripted>(
         msg.descriptor,
@@ -18,20 +18,20 @@ void PeerChain::initialize(const InitMsgV1& msg, const StageAndConsensus& sac)
     stageForkRange = ForkRange { sac.stage_headers().grid_view(), d.grid() };
     priority = msg.sp;
 }
-void PeerChain::initialize(const InitMsgV3& msg, const StageAndConsensus& sac)
+void PeerChain::initialize(const InitMsgV3& msg, Grid grid, const StageAndConsensus& sac)
 {
-    if (msg.chain_length().complete_batches() != msg.grid().size()) {
-        throw Error(EINV_INITGRID);
+    if (msg.chainLength.complete_batches() != grid.size()) {
+        throw Error(EGRIDCOUNT);
     }
     desc = std::make_shared<Descripted>(
-        msg.descriptor(),
-        msg.chain_length(),
-        msg.worksum(),
-        msg.grid());
+        msg.descriptor,
+        msg.chainLength,
+        msg.worksum,
+        std::move(grid));
     auto& d = *desc.get();
     consensusForkRange = ForkRange { sac.consensus_state().headers().grid_view(), d.grid() };
-    stageForkRange = ForkRange { sac.stage_headers().grid_view(), desc->grid() };
-    priority = msg.sp();
+    stageForkRange = ForkRange { sac.stage_headers().grid_view(), d.grid() };
+    priority = msg.sp;
 }
 
 void PeerChain::on_peer_append(const AppendMsg& msg, const StageAndConsensus& sac)

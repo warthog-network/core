@@ -46,6 +46,7 @@ struct AppendMsg;
 struct Inspector;
 
 class ChainServer;
+class Grid;
 namespace BlockDownload {
 class Attorney;
 }
@@ -195,6 +196,7 @@ private:
     void handle_msg(Conref cr, BlockrepMsg&&);
     void handle_msg(Conref cr, InitMsgV1&&);
     void handle_msg(Conref cr, InitMsgV3&&);
+    void handle_msg(Conref cr, GridRequest&&);
     void handle_msg(Conref cr, AppendMsg&&);
     void handle_msg(Conref cr, SignedPinRollbackMsg&&);
     void handle_msg(Conref cr, ForkMsg&&);
@@ -235,6 +237,10 @@ private:
     friend class RequestSender;
     RequestSender sender() { return RequestSender(*this); };
     void send_init(Conref cr);
+    void finish_init(Conref cr);
+    void complete_init(Conref cr, const InitMsgV3& msg, Grid grid);
+    void handle_init_full(Conref cr, const InitMsgV3& msg);
+    void handle_init_tail(Conref cr, const InitMsgV3& msg);
 
     /////////////////////////////
     /// RTC verification

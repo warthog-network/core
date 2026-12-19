@@ -365,6 +365,9 @@ public:
     SignedSnapshot::Priority theirSnapshotPriority;
     uint32_t lastNonce;
     bool verifiedEndpoint = false;
+    bool initSent { false };
+    bool gridRequestSent { false };
+    bool initReceived { false };
     Ping ping;
     Usage usage;
     friend class ConnectionInserter;

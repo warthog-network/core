@@ -126,6 +126,7 @@ public:
         return &completeBatches[index].getBatch();
     };
     Worksum total_work() const { return worksum; }
+    std::vector<HeaderView> last_element_vector(Batchslot begin) const;
     const std::vector<SharedBatchView>& complete_batches() const { return completeBatches; }
     [[nodiscard]] Worksum total_work_at(Height) const;
     [[nodiscard]] std::optional<BlockHash> get_hash(Height h) const
@@ -158,7 +159,7 @@ public:
 
     void clear();
     friend ForkHeight fork_height(const Headerchain& h1, const Headerchain& h2, NonzeroHeight startHeight);
-    std::optional<NonzeroHeight> max_match_height(const HeaderSpan&) const;
+    std::optional<NonzeroHeight> max_match_height(const HeaderOffsetSpan&) const;
 
 protected: // methods
     void initialize_worksum();

@@ -46,7 +46,7 @@ public:
     void stage_clear();
     const auto& signed_snapshot() const { return consensus.get_signed_snapshot(); }
     ForkHeight fork_height() const { return scForkHeight; }
-    [[nodiscard]] std::optional<HeaderVerifier> header_verifier(const HeaderSpan&) const;
+    [[nodiscard]] std::optional<HeaderVerifier> header_verifier(const HeaderOffsetSpan&) const;
 
     // pin header chains
     [[nodiscard]] Headerchain::pin_t stage_pin() const

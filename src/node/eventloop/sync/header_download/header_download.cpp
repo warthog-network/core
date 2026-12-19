@@ -527,7 +527,7 @@ void Downloader::process_final(Lead_iter li, std::vector<Offender>& out)
         return;
     }
     bool fromGenesis = !li->verifier.has_value();
-    HeaderSpan hrange { li->final_slot(), b };
+    HeaderOffsetSpan hrange { li->final_slot(), b };
 
     const HeaderVerifier parent {
         [&] {
@@ -537,7 +537,7 @@ void Downloader::process_final(Lead_iter li, std::vector<Offender>& out)
         }()
     };
 
-    auto o { parent.copy_apply(chains.signed_snapshot(), hrange.sub_range(parent.height() + 1)) };
+    auto o { parent.copy_apply(chains.signed_snapshot(), hrange.tail(parent.height() + 1)) };
     if (!o.has_value()) {
         out.push_back({ o.error(), li->cr });
         return;
@@ -574,7 +574,7 @@ bool Downloader::advance_verifier(const Ver_iter* vi, const Lead_set& leaders, c
 
     auto a {
         (vi ? (*vi)->second.verifier : HeaderVerifier {})
-            .copy_apply(chains.signed_snapshot(), HeaderSpan((vi ? (*vi)->second.sb.next_slot() : Batchslot(0)), b))
+            .copy_apply(chains.signed_snapshot(), HeaderOffsetSpan((vi ? (*vi)->second.sb.next_slot() : Batchslot(0)), b))
     };
     if (!a.has_value()) {
         for (const Lead_iter& li : leaders) {
@@ -715,7 +715,7 @@ auto Downloader::on_response(Conref cr, HeaderRequest&& req, HeaderBatch&& res) 
         }
 
         if (!b.complete())
-            return { ChainOffender { ChainError(EBATCHSIZE2, req.selector().startHeight), cr } };
+            return { ChainOffender { ChainError(EINCOMPLETEBATCH, req.selector().startHeight), cr } };
         if (qi == queuedBatches.end())
             return {};
         auto& queued = qi->second;

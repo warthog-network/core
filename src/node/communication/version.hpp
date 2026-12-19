@@ -83,6 +83,8 @@ inline constexpr NodeVersion operator""_v(const char* v, std::size_t n)
     return NodeVersion::parse_without_prefix(v, n);
 }
 
+inline constexpr NodeVersion gridExchangeVersion = "0.10.39"_v;
+
 class ProtocolVersion : protected NodeVersion {
     friend class NodeVersion;
 
@@ -96,6 +98,7 @@ public:
     bool v3() { return !v1() && !v2() && *this <= "0.10.0"_v; }
     bool before_defi() { return version < "0.10.0"_v; }
     bool defi1() { return version >= "0.10.0"_v; }
+    bool grid_exchange() { return *this >= gridExchangeVersion; }
 };
 
 inline ProtocolVersion NodeVersion::protocol()

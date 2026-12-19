@@ -7,6 +7,7 @@
 #include <memory>
 
 class Headerchain;
+class Grid;
 struct InitMsgV1;
 struct InitMsgV3;
 struct AppendMsg;
@@ -25,7 +26,7 @@ enum class PeerchainMatch {
 class PeerChain {
 public:
     void initialize(const InitMsgV1& parsed, const StageAndConsensus&);
-    void initialize(const InitMsgV3& parsed, const StageAndConsensus&);
+    void initialize(const InitMsgV3& parsed, Grid grid, const StageAndConsensus&);
 
     // the following functions may throw ChainError
     void on_peer_append(const AppendMsg& msg, const StageAndConsensus&);

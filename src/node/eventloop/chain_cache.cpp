@@ -109,16 +109,16 @@ std::optional<ChaincacheMatch> StageAndConsensus::lookup(std::optional<ChainPin>
     return {};
 }
 
-std::optional<HeaderVerifier> StageAndConsensus::header_verifier(const HeaderSpan& hs) const
+std::optional<HeaderVerifier> StageAndConsensus::header_verifier(const HeaderOffsetSpan& hs) const
 {
     struct Optimizer {
-        const HeaderSpan& hs;
+        const HeaderOffsetSpan& hs;
         struct Optimal {
             const Headerchain* h;
             NonzeroHeight matchHeight;
         };
         std::optional<Optimal> optimal;
-        Optimizer(const HeaderSpan& hs)
+        Optimizer(const HeaderOffsetSpan& hs)
             : hs(hs)
         {
         }

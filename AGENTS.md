@@ -80,7 +80,8 @@ The defi branch has the following GitHub Actions workflows (in `.github/workflow
 
 ## Versioning
 
-- Current version: **v0.10.30** (read from `meson.build` line `version : '...'`)
+- Current version: read from `meson.build` line `version : '...'`
+- Builds at or above `gridExchangeVersion` (0.10.39, `src/node/communication/version.hpp`) run the grid exchange (`GridRequest`, tail-grid `InitMsgV3`). No build without the exchange may report that version or higher.
 - Versions follow semantic versioning: `MAJOR.MINOR.PATCH`
 - `just bump` automatically increments the patch version in `meson.build`
 - Docker images are tagged with the version from `meson.build`

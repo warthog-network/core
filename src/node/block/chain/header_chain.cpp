@@ -8,10 +8,24 @@
 #include "general/is_testnet.hpp"
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 std::optional<HeaderView> HeaderchainSkeleton::inefficient_search_header(NonzeroHeight h) const
 {
     return HeaderSearchRecursive(finalPin, incompleteBatch).find_prev(h);
+}
+
+std::vector<HeaderView> Headerchain::last_element_vector(Batchslot begin) const
+{
+    const auto& batches = complete_batches();
+    const size_t first = std::min<size_t>(begin.index(), batches.size());
+    std::vector<HeaderView> v;
+    v.reserve(batches.size() - first);
+    for (size_t i = first; i < batches.size(); ++i) {
+        const auto& sb { batches[i] };
+        v.push_back(sb.getBatch().last());
+    }
+    return v;
 }
 
 HeaderchainAppend Headerchain::get_append(Height prevLength) const
@@ -69,7 +83,7 @@ ForkMsg Headerchain::apply_fork(HeaderchainFork&& update)
     completeBatches.insert(completeBatches.end(),
         update.completeBatches.begin(),
         update.completeBatches.end());
-    incompleteBatch.swap(update.incompleteBatch);
+    std::swap(incompleteBatch, update.incompleteBatch);
     finalPin = std::move(update.finalPin);
     initialize_worksum();
     assert(update.shrink.length < length()); // Rafiki, I think this needs to be <
@@ -299,7 +313,7 @@ ForkHeight fork_height(const Headerchain& h1, const Headerchain& h2, NonzeroHeig
     return { NonzeroHeight(uint32_t(f * HEADERBATCHSIZE + forkIndex + 1)), forked };
 }
 
-std::optional<NonzeroHeight> Headerchain::max_match_height(const HeaderSpan& hrange) const
+std::optional<NonzeroHeight> Headerchain::max_match_height(const HeaderOffsetSpan& hrange) const
 {
     std::optional<NonzeroHeight> h;
     for (auto header1 : hrange) {
@@ -359,7 +373,7 @@ const Headerchain::HeaderViewNoHash Headerchain::operator[](NonzeroHeight h) con
 
 Grid Headerchain::grid() const
 {
-    return Grid(*this, grid_prefix());
+    return Grid(grid_prefix(), *this);
 }
 
 GridDelta Headerchain::grid_delta(Batchslot begin) const

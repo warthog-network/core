@@ -59,7 +59,7 @@ HeaderVerifier::HeaderVerifier(const SharedBatch& b)
     }
 }
 
-std::expected<HeaderVerifier, ChainError> HeaderVerifier::copy_apply(const std::optional<SignedSnapshot>& sp, const HeaderSpan& hrange) const
+std::expected<HeaderVerifier, ChainError> HeaderVerifier::copy_apply(const std::optional<SignedSnapshot>& sp, const HeaderOffsetSpan& hrange) const
 {
     HeaderVerifier res { *this };
     assert(hrange.begin_height() == length + 1);

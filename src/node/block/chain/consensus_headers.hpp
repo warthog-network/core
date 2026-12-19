@@ -22,7 +22,7 @@ public:
     HeaderVerifier();
     HeaderVerifier(const Headerchain& hc, Height length);
     HeaderVerifier(const HeaderVerifier&, const HeaderBatch&, Height heightOffset);
-    std::expected<HeaderVerifier, ChainError> copy_apply(const std::optional<SignedSnapshot>& sp, const HeaderSpan&) const;
+    std::expected<HeaderVerifier, ChainError> copy_apply(const std::optional<SignedSnapshot>& sp, const HeaderOffsetSpan&) const;
     HeaderVerifier(const SharedBatch&);
     // void clear();
     [[nodiscard]] auto prepare_append(const std::optional<SignedSnapshot>& sp, HeaderView hv, bool verifyPOW = true) const -> Result<PreparedAppend>;

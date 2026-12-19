@@ -49,6 +49,16 @@ Warthog uses **Janushash**, the first Proof of Balanced Work (PoBW) mining algor
 
 Unlike traditional cryptocurrencies where blocks are identified and downloaded by hash, Warthog uses a thread-based approach. A blockchain with possible forks is a tree; by implementing a branch-aware sync algorithm, blocks can be addressed by height and branch. This shrinks communication message size, improves latency for distributing new blocks, and makes sync faster. Nodes are also aware of the sync state of peers. To the best of our knowledge, Warthog is the first cryptocurrency to implement this approach.
 
+### 🧩 Grid Header Skipping
+
+Header sync summarizes the chain as a grid: one header per complete batch (the batch's last header). Many grid headers are fixed checkpoint headers shared by all nodes and compiled into the binary as `grid_prefix()`. Sending the entire shared prefix on every connection wastes bandwidth, so version `0.10.39` introduces a version-gated grid tail exchange.
+
+After the handshake, each peer sends `GridRequest(tailSkip)`. `tailSkip` is the requested number of leading grid headers to skip. If the requester holds a prefix of `P` headers, it requests `tailSkip = P - 1` (or `0` when `P = 0`), so the last prefix header is kept as the anchor. The responder starts at `min(tailSkip, N - 1)` (or `0` when `N = 0`), where `N` is its number of complete batches, and sends the grid headers from that index onward in a tail-form `InitMsgV3`.
+
+The requester computes the same start index from its local prefix and the responder's `chainLength`, requires the exact number of transmitted headers, and compares the received headers that overlap its local prefix. With skipping on a non-empty prefix and grid, that overlap is exactly the single anchor header. It then reconstructs the grid from its local prefix plus the received tail.
+
+Peers below `0.10.39` continue to exchange the full-grid `InitMsgV3`, and a peer at or above the gate accepts the full-grid form only from older peers. On testnet the compiled prefix is empty, so `tailSkip` is `0` and the full grid is sent. On mainnet the prefix is populated, so the shared prefix headers are skipped except for the anchor.
+
 ### 🌐 Browser-Based Full Nodes (planned)
 
 Warthog is the first cryptocurrency with nodes that can run entirely in the browser. This lowers the barrier of setting up a node to as low as opening a website — even on smartphones — and improves decentralization since these are full nodes. **Status: on the roadmap but currently on hold (DeFi has top priority).**
