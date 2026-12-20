@@ -70,13 +70,13 @@ void Chainstate::fork(Chainstate::ForkData&& fd)
     for (auto& tid : chainTxIds)
         _mempool.erase(tid);
 
+    update_allowed_mempool_transaction_types();
+
     //////////////////////////////
     // inform mempool about balance changes
     auto balanceUpdates { std::move(fd.appendResult.freeBalanceUpdates) };
     balanceUpdates.merge(std::move(fd.rollbackResult.freeBalanceUpdates));
     update_free_balances(balanceUpdates);
-
-    update_allowed_mempool_transaction_types();
 
     insert_txs(std::move(txsReinsert));
 
@@ -125,11 +125,11 @@ auto Chainstate::rollback(const RollbackResult& rb) -> HeaderchainRollback
     for (auto& tid : chainTxIds)
         _mempool.erase(tid);
 
+    update_allowed_mempool_transaction_types();
+
     //////////////////////////////
     // inform mempool about balance changes
     update_free_balances(rb.freeBalanceUpdates);
-
-    update_allowed_mempool_transaction_types();
 
     insert_txs(std::move(txsReinsert));
 
@@ -163,14 +163,14 @@ auto Chainstate::append(AppendMulti ad) -> HeaderchainAppend
     for (const auto& tid : ad.appendResult.newTxIds)
         _mempool.erase(tid);
 
+    update_allowed_mempool_transaction_types();
+
     //////////////////////////////
     // inform mempool about balance changes
     update_free_balances(ad.appendResult.freeBalanceUpdates);
 
     // merge transaction ids
     chainTxIds.merge(std::move(ad.appendResult.newTxIds));
-
-    update_allowed_mempool_transaction_types();
 
     // prune transaction ids
     prune_txids();
@@ -197,14 +197,14 @@ auto Chainstate::append(AppendSingle d) -> HeaderchainAppend
     for (auto& tid : d.newTxIds)
         _mempool.erase(tid);
 
+    update_allowed_mempool_transaction_types();
+
     //////////////////////////////
     // inform mempool about balance changes
     update_free_balances(d.freeBalanceUpdates);
 
     // merge transaction ids
     chainTxIds.merge(std::move(d.newTxIds));
-
-    update_allowed_mempool_transaction_types();
 
     // prune transaction ids
     prune_txids();
