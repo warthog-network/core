@@ -2,8 +2,6 @@
 #include "block/header/header_impl.hpp"
 #include "block_applier.hpp"
 #include "general/hex.hpp"
-#include "general/now.hpp"
-#include <fstream>
 
 namespace chainserver {
 ApplyStageTransaction::ApplyStageTransaction(const State& s, ChainDBTransaction&& transaction)
@@ -39,13 +37,7 @@ ApplyStageTransaction::ApplyStageTransaction(const State& s, ChainDBTransaction&
             auto apiBlock { ba.apply_block(block, hash, blockId) };
             apiBlocks.push_back(std::move(apiBlock));
         } catch (Error e) {
-            std::string fname { std::to_string(now_timestamp())
-                + "_" + std::to_string(h.value())
-                + "_" + std::string(e.err_name())
-                + "_failed.block" };
-            std::ofstream f(fname);
-            f << serialize_hex(block.header) << '\n'
-              << serialize_hex(block.body.data);
+            save_failed_block("stage", block, e);
             err = e;
             goto end;
         }

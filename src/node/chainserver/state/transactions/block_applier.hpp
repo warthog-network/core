@@ -6,6 +6,7 @@
 #include "chainserver/db/types_fwd.hpp"
 #include "chainserver/types.hpp"
 #include "crypto/hash.hpp"
+#include <string_view>
 
 class Headerchain;
 class BlockId;
@@ -45,4 +46,6 @@ private: // private data
     FreeBalanceUpdates freeBalanceUpdates;
     ChainDB& db;
 };
+
+void save_failed_block(std::string_view source, const Block& block, Error e);
 }

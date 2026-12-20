@@ -14,6 +14,9 @@
 #include "defi/uint64/lazy_matching.hpp"
 #include "defi/uint64/pool.hpp"
 #include "general/fwd.hpp"
+#include "general/hex.hpp"
+#include "general/now.hpp"
+#include <fstream>
 
 using namespace block::body;
 
@@ -1492,5 +1495,17 @@ api::CompleteBlock BlockApplier::apply_block(const Block& block, const BlockHash
     } catch (Error e) {
         throw std::runtime_error(std::string("Unexpected exception: ") + __PRETTY_FUNCTION__ + ":" + e.strerror());
     }
+}
+
+void save_failed_block(std::string_view source, const Block& block, Error e)
+{
+    std::string fname { std::string(source)
+        + "_" + std::to_string(now_timestamp())
+        + "_" + std::to_string(block.height.value())
+        + "_" + std::string(e.err_name())
+        + "_failed.block" };
+    std::ofstream f(fname);
+    f << serialize_hex(block.header) << '\n'
+      << serialize_hex(block.body.data);
 }
 }
