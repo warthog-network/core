@@ -9,7 +9,7 @@ auto Txset::by_fee_inc_le(AccountId id, std::optional<CompactUInt> threshold) co
     auto ub { _set.upper_bound(id) };
     std::vector<const_iter_t> iterators;
     for (auto iter { lb }; iter != ub; ++iter) {
-        if (threshold && (iter->compact_fee() <= threshold)) // "le" in function name stands for less or equal
+        if (!threshold || (iter->compact_fee() <= *threshold)) // "le" in function name stands for less or equal; no threshold means no bound
             iterators.push_back(iter);
     }
     std::sort(iterators.begin(), iterators.end(), [](const_iter_t it1, const_iter_t it2) {
