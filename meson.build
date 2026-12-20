@@ -1,5 +1,5 @@
 project( 'Warthog', ['c','cpp'],
-  version : '0.10.39',
+  version : '0.10.40',
   default_options : ['warning_level=3', 'cpp_std=c++23'])
 
 cpp_compiler = meson.get_compiler('cpp')
