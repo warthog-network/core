@@ -1352,9 +1352,9 @@ public:
                 if (!b.has_value())
                     throw std::runtime_error("Database corrupted, cannot roll back");
 
-                freeBalanceUpdates.insert_or_assign(
-                    AccountToken { b->accountId, b->tokenId }, bal.free_assert());
-                balanceUpdates.try_emplace(id, bal);
+                if (balanceUpdates.try_emplace(id, bal).second)
+                    freeBalanceUpdates.insert_or_assign(
+                        AccountToken { b->accountId, b->tokenId }, bal.free_assert());
             });
             rbv.foreach_deleted_order([&](const rollback::OrderData& o) {
                 if (is_deprecated_id(o.id))
