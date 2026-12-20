@@ -934,8 +934,12 @@ Result<ChainMiningTask> State::mining_task(const Address& miner,
 
     auto make_body { [&]() -> Body {
         std::vector<TransactionMessage> transactions;
-        if (!disableTxs)
-            transactions = chainstate.mempool().get_transactions(400, height);
+        if (!disableTxs) {
+            // Cheap heuristic for today: worst case 58 fixed + 260 * (99 max tx + 20 new address + 15 token section) = 34,898 <= 35,000 = MAXBLOCKSIZE.
+            // Later we might fill the available bytes with a more fine-grained approach.
+            constexpr size_t maxTransactionsPerBlock { 260 };
+            transactions = chainstate.mempool().get_transactions(maxTransactionsPerBlock, height);
+        }
 
         auto minerReward { height.reward() };
 
