@@ -81,11 +81,17 @@ public:
     void apply(const BalanceInsert& b)
     {
         log_db_update("DB Apply BalanceInsert token {} accountId {} id: {}, total: {}", b.tokenId.value(), b.accountId.value(), b.id.value(), b.total.value());
+        freeBalanceUpdates.insert_or_assign(
+            AccountToken { b.accountId, b.tokenId },
+            Balance_uint64::from_total_locked(b.total, b.locked).free_assert());
         db.insert_guarded(b);
     }
     void apply(const BalanceInsertUnguarded& b)
     {
         log_db_update("DB Apply BalanceInsert token {} accountId {} id: {}, total: {}", b.tokenId.value(), b.accountId.value(), b.id.value(), b.total.value());
+        freeBalanceUpdates.insert_or_assign(
+            AccountToken { b.accountId, b.tokenId },
+            Balance_uint64::from_total_locked(b.total, b.locked).free_assert());
         db.insert_guarded(b, false);
     }
     void apply(OrderDelete od)

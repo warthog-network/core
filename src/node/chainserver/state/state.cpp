@@ -1425,8 +1425,13 @@ RollbackResult State::rollback(const Height newlength, std::string_view reason) 
 
     db.delete_history_from(newlength.add1());
     // db.delete_state32_from(rs.oldStateId32Start);
-    db.delete_state64_from(rs.oldStateId64Start);
+    auto deletedBalances = db.delete_state64_from(rs.oldStateId64Start);
     auto dk { db.delete_consensus_from((newlength + 1).nonzero_assert()) };
+
+    // balance rows created in the rolled-back range are deleted without undo
+    // data, so report them as zero balances to the mempool
+    for (const auto& at : deletedBalances)
+        rs.freeBalanceUpdates.insert_or_assign(at, Funds_uint64::zero());
 
     // write balances to db
     for (auto& p : rs.balanceUpdates)

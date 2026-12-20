@@ -14,6 +14,7 @@
 #include "chainserver/db/state_ids.hpp"
 #include "chainserver/transaction_ids.hpp"
 #include "db/sqlite_fwd.hpp"
+#include "defi/token/account_token.hpp"
 #include "defi/token/info.hpp"
 #include "defi/uint64/pool.hpp"
 #include "deletion_key.hpp"
@@ -25,7 +26,6 @@
 #include "types_fwd.hpp"
 
 struct CreatorToken;
-struct AccountToken;
 class HeaderBatch;
 class AssetName;
 class CancelId;
@@ -177,7 +177,7 @@ private:
 
 public:
     // void delete_state32_from(StateId32 fromStateId);
-    void delete_state64_from(StateId64 fromStateId);
+    [[nodiscard]] std::vector<AccountToken> delete_state64_from(StateId64 fromStateId);
     // void setStateBalance(AccountId accountId, Funds balance);
     void insert_consensus(NonzeroHeight height, BlockId blockId, HistoryId historyCursor, StateId64 stateId);
 
@@ -420,7 +420,10 @@ private:
         static Cache init(SQLite::Database& db);
     } cache;
     // StateIdStatements<StateId32> state32Statements;
-    StateIdStatements<StateId64> state64Statements;
+    // Balances are deleted separately because that delete reports the deleted rows
+    using StateId64DeletionTables = StateIdBase<StateId64, AccountId, TokenForkBalanceId, AssetId>;
+    StateIdStatementsWrapper<StateId64DeletionTables> state64Statements;
+    Statement stmtDeleteBalancesFromId;
     Statement stmtBlockInsert;
     Statement stmtUndoSet;
     mutable Statement stmtBlockGetUndo;

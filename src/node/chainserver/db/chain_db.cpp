@@ -262,6 +262,7 @@ ChainDB::ChainDB(const std::string& path)
     , cache(Cache::init(db))
     // , state32Statements(db)
     , state64Statements(db)
+    , stmtDeleteBalancesFromId(db, "DELETE FROM `" BALANCES_TABLE "` WHERE id >= ? RETURNING `account_id`, `token_id`")
     , stmtBlockInsert(db, "INSERT INTO `" BLOCKS_TABLE "` ( `height`, `header`, `body` "
                           ", `hash`) VALUES (?,?,?,?)")
     , stmtUndoSet(db, "UPDATE `" BLOCKS_TABLE "` SET `undo`=? WHERE `ROWID`=?")
@@ -415,15 +416,22 @@ void ChainDB::insert_unguarded(const AccountData& ad)
 //         state32Statements.delete_from(fromId);
 //     }
 // }
-void ChainDB::delete_state64_from(StateId64 fromId)
+std::vector<AccountToken> ChainDB::delete_state64_from(StateId64 fromId)
 {
     assert(fromId.value() > 0);
     auto& next_ref { cache.ids.next64 };
     if (next_ref < fromId) {
         spdlog::error("BUG: Deleting nothing, fromId = {} >= {} = cache.stateId64", fromId.value(), next_ref.value());
+        return {};
     } else {
         next_ref = fromId;
+        std::vector<AccountToken> deletedBalances;
+        stmtDeleteBalancesFromId.for_each([&](const auto& row) {
+            deletedBalances.emplace_back(AccountId { row[0] }, TokenId { row[1] });
+        },
+            fromId);
         state64Statements.delete_from(fromId);
+        return deletedBalances;
     }
 }
 
