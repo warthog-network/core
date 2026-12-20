@@ -259,7 +259,7 @@ private:
     auto handle_api(chainserver::GetAccountHistory&& e) { return state.api_get_history(e.address(), e.beforeId()); }
     auto handle_api(chainserver::GetBlockHash&& e) { return state.get_hash(e.height()); }
     auto handle_api(chainserver::GetChainHead&&) { return state.api_get_head(); }
-    auto handle_api(chainserver::MempoolConstraintUpdate&&) { return api::MempoolUpdate { .deletedTransactions = state.on_mempool_constraint_update() }; }
+    auto handle_api(chainserver::MempoolConstraintUpdate&&) -> api::MempoolUpdate;
     auto handle_api(chainserver::FakeMine&& f) { return fake_mine(f.address()); }
     auto handle_api(chainserver::FakeMineToZero&&) { return fake_mine(Address::zero); }
     auto handle_api(chainserver::Rollback&&) { return api_rollback(); }

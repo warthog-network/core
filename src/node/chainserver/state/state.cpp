@@ -1836,9 +1836,10 @@ auto State::normalize(api::TokenIdOrSpec token) const
         });
 }
 
-size_t State::on_mempool_constraint_update()
+auto State::on_mempool_constraint_update() -> std::pair<size_t, mempool::Updates>
 {
-    return chainstate.on_mempool_constraint_update();
+    auto deleted { chainstate.on_mempool_constraint_update() };
+    return { deleted, chainstate.pop_mempool_updates() };
 }
 Result<api::Account> State::normalize(api::AccountIdOrAddress a) const
 {

@@ -313,6 +313,14 @@ void ChainServer::handle_event(stage_operation::StageAddOperation&& r)
     global().core->async_stage_action(res.status);
 }
 
+auto ChainServer::handle_api(chainserver::MempoolConstraintUpdate&&) -> api::MempoolUpdate
+{
+    auto [deleted, updates] { state.on_mempool_constraint_update() };
+    if (!updates.empty())
+        global().core->async_mempool_update(std::move(updates));
+    return { .deletedTransactions = deleted };
+}
+
 auto ChainServer::handle_api(chainserver::PutMempool&& e) -> api::TransactionAddResult
 {
     auto [log, txhash] = state.append_gentx(e.message());
