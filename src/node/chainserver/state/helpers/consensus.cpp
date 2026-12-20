@@ -62,12 +62,6 @@ void Chainstate::fork(Chainstate::ForkData&& fd)
     stateOffsets.append_vector(fd.appendResult.stateOffsets);
     assert_equal_length();
 
-    //////////////////////////////
-    // inform mempool about balance changes
-    auto balanceUpdates { std::move(fd.appendResult.freeBalanceUpdates) };
-    balanceUpdates.merge(std::move(fd.rollbackResult.freeBalanceUpdates));
-    update_free_balances(balanceUpdates);
-
     // set transaction ids
     chainTxIds = std::move(fd.rollbackResult.chainTxIds);
     chainTxIds.merge(std::move(fd.appendResult.newTxIds));
@@ -75,6 +69,13 @@ void Chainstate::fork(Chainstate::ForkData&& fd)
     // remove transactions used in forked chain from mempool
     for (auto& tid : chainTxIds)
         _mempool.erase(tid);
+
+    //////////////////////////////
+    // inform mempool about balance changes
+    auto balanceUpdates { std::move(fd.appendResult.freeBalanceUpdates) };
+    balanceUpdates.merge(std::move(fd.rollbackResult.freeBalanceUpdates));
+    update_free_balances(balanceUpdates);
+
     update_allowed_mempool_transaction_types();
 
     insert_txs(std::move(txsReinsert));
@@ -154,10 +155,6 @@ auto Chainstate::append(AppendMulti ad) -> HeaderchainAppend
     stateOffsets.append_vector(ad.appendResult.stateOffsets);
     assert_equal_length();
 
-    //////////////////////////////
-    // inform mempool about balance changes
-    update_free_balances(ad.appendResult.freeBalanceUpdates);
-
     // remove from mempool
     // remove outdated transactions
     auto nextBlockPinBegin { (ad.patchedChain.length() + 1).pin_begin() };
@@ -165,6 +162,10 @@ auto Chainstate::append(AppendMulti ad) -> HeaderchainAppend
     // remove used transactions
     for (const auto& tid : ad.appendResult.newTxIds)
         _mempool.erase(tid);
+
+    //////////////////////////////
+    // inform mempool about balance changes
+    update_free_balances(ad.appendResult.freeBalanceUpdates);
 
     // merge transaction ids
     chainTxIds.merge(std::move(ad.appendResult.newTxIds));
@@ -188,10 +189,6 @@ auto Chainstate::append(AppendSingle d) -> HeaderchainAppend
     stateOffsets.append(d.newStateOffset);
     assert_equal_length();
 
-    //////////////////////////////
-    // inform mempool about balance changes
-    update_free_balances(d.freeBalanceUpdates);
-
     // remove from mempool
     // remove outdated transactions
     auto nextBlockPinBegin { l.add1().pin_begin() };
@@ -199,6 +196,10 @@ auto Chainstate::append(AppendSingle d) -> HeaderchainAppend
     // remove used transactions
     for (auto& tid : d.newTxIds)
         _mempool.erase(tid);
+
+    //////////////////////////////
+    // inform mempool about balance changes
+    update_free_balances(d.freeBalanceUpdates);
 
     // merge transaction ids
     chainTxIds.merge(std::move(d.newTxIds));
