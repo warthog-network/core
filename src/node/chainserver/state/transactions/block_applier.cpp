@@ -402,7 +402,8 @@ class BalanceChecker {
         // adds funds to unlocked balance
         void add_balance(TokenId id, Funds_uint64 v)
         {
-            flow[id].total.add(v);
+            if (!v.is_zero())
+                flow[id].total.add(v);
         }
 
         // adds funds to unlocked balance for newly created tokens
@@ -418,30 +419,35 @@ class BalanceChecker {
         // subtracts funds from unlocked balance
         void subtract_balance(TokenId id, Funds_uint64 v)
         {
-            flow[id].total.subtract(v);
+            if (!v.is_zero())
+                flow[id].total.subtract(v);
         }
 
         // locks value `v` using unlocked balance (no change of total balance)
         void lock_balance(TokenId id, Funds_uint64 v)
         {
-            flow[id].locked.add(v);
+            if (!v.is_zero())
+                flow[id].locked.add(v);
         }
 
         // unlocks value `v` using locked (no change of total balance)
         void unlock_balance(TokenId id, Funds_uint64 v)
         {
-            flow[id].locked.subtract(v);
+            if (!v.is_zero())
+                flow[id].locked.subtract(v);
         }
 
         // subtracts funds from locked balance
         void subtract_locked(TokenId id, Funds_uint64 v)
         {
+            if (v.is_zero())
+                return;
             auto& f { flow[id] };
             f.locked.subtract(v);
             f.total.subtract(v);
         }
 
-        auto& token_flow() const { return flow; }
+        const auto& token_flow() const { return flow; }
         AccountData(ValidAccountId accountId, AddressView address)
             : ValidAccount(accountId, address)
         {
@@ -988,8 +994,6 @@ private:
 
     auto process_new_balance(const AccountToken& at, const BalanceFlow& tokenFlow, std::optional<BalanceId> id = {})
     {
-        if (tokenFlow.total.positive().is_zero())
-            throw Error(EIDNOTREFERENCED); // id was not referred
         if (!tokenFlow.total.negative().is_zero()
             || !tokenFlow.locked.negative().is_zero()
             || !tokenFlow.locked.positive().is_zero()) // We do not allow spending newly inserted balance
@@ -1076,7 +1080,6 @@ private:
             for (auto& [tokenId, tokenFlow] : a.token_flow()) {
                 if (!tokenFlow.total.positive().is_zero())
                     referred = true;
-
                 if (tokenId.is_wart()) {
                     // for new accounts, use newly generated AccountId also as BalanceId for Wart
                     process_new_balance({ a.id, tokenId }, tokenFlow, BalanceId(a.id.value()));
@@ -1085,7 +1088,7 @@ private:
                 }
             }
             if (!referred)
-                throw Error(EIDPOLICY); // id was not referred
+                throw Error(EIDNOTREFERENCED);
         }
     }
 
