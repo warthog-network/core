@@ -3,6 +3,7 @@
 #include "general/address_funds.hpp"
 #include "mempool/log.hpp"
 #include <set>
+#include <utility>
 namespace chainserver {
 struct TransactionIds;
 }
@@ -38,8 +39,7 @@ public:
 
     [[nodiscard]] Log pop_log()
     {
-        return std::move(log);
-        log.clear();
+        return std::exchange(log, Log{});
     }
     void apply_log(const Log& log);
     int32_t insert_tx(const TransferTxExchangeMessage& pm, TransactionHeight txh, const TxHash& hash, const AddressFunds& e);
