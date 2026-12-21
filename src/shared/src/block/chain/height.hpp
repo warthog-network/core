@@ -74,7 +74,9 @@ public:
     }
     [[nodiscard]]Funds_uint64 reward() const
     {
-        int32_t halvings = (val - 1) / HALVINTINTERVAL;
+        uint64_t halvings = (val - 1) / HALVINTINTERVAL;
+        if (halvings >= 64)
+            return Funds_uint64::zero();
         return Funds_uint64::from_value(GENESISBLOCKREWARD >> halvings).value();
     }
 
@@ -182,7 +184,9 @@ public:
     }
     Wart reward() const
     {
-        int32_t halvings = (val - 1) / HALVINTINTERVAL;
+        uint64_t halvings = (val - 1) / HALVINTINTERVAL;
+        if (halvings >= 64)
+            return Wart::zero();
         return Wart::from_value(GENESISBLOCKREWARD >> halvings).value();
     }
 
