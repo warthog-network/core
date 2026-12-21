@@ -4,13 +4,14 @@ std::optional<POWVersion> POWVersion::from_params(NonzeroHeight height, BlockVer
 {
     if (testnet) {
         if (height.value() <= 2) {
-            if (version != 3)
+            if (version != BlockVersion::v3)
                 return {};
+            return POWVersion { Janus8 {} };
         } else {
-            if (version != 4)
+            if (version != BlockVersion::v4)
                 return {};
+            return POWVersion { Janus9 {} };
         }
-        return POWVersion { Janus8 {} };
     } else { // main net
         if (height.value() <= JANUSV1RETARGETSTART) {
             return POWVersion { Original {} };

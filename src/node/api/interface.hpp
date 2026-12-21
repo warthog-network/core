@@ -64,7 +64,7 @@ void get_info(InfoCb cb);
 void get_node_version(NodeVersionCb cb);
 void get_wallet_new(WalletCb cb);
 void get_wallet_from_privkey(const PrivKey& pk, WalletCb cb);
-void get_janushash_number(std::string_view, ResultCb<api::JanushashNumber> cb);
+void get_janushash_number(std::string_view, int version, ResultCb<api::JanushashNumber> cb);
 void parse_price(std::string_view, TokenDecimals decimals, ResultCb<api::ParsedPrice> cb);
 void sample_verified_peers(size_t n, SampledPeersCb cb);
 

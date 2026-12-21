@@ -1,6 +1,7 @@
 #pragma once
 
 #include "crypto/hash.hpp"
+#include "version.hpp"
 #include <span>
 
 namespace Verus {
@@ -24,7 +25,7 @@ public:
     {
         return write(s.data(), s.size());
     }
-    [[nodiscard]] Hash finalize(bool useV2_2);
+    [[nodiscard]] Hash finalize(Version v);
 
 private:
     // data
@@ -62,12 +63,22 @@ private:
 };
 } // namespace Verus
 
+[[nodiscard]] inline Hash verus_hash(Verus::Version v, std::span<const uint8_t> s)
+{
+    return Verus::VerusHasher().write(s).finalize(v);
+}
+
 [[nodiscard]] inline Hash verus_hash_v2_1(std::span<const uint8_t> s)
 {
-    return Verus::VerusHasher().write(s).finalize(false);
+    return verus_hash(Verus::Version::V2_1, s);
 }
 
 [[nodiscard]] inline Hash verus_hash_v2_2(std::span<const uint8_t> s)
 {
-    return Verus::VerusHasher().write(s).finalize(true);
+    return verus_hash(Verus::Version::V2_2, s);
+}
+
+[[nodiscard]] inline Hash verus_hash_v2_3(std::span<const uint8_t> s)
+{
+    return verus_hash(Verus::Version::V2_3, s);
 }

@@ -752,8 +752,8 @@ BlockHeader make_header(const ::Header& header, NonzeroHeight height)
     const bool testnet { is_testnet() };
     auto powVersion { POWVersion::from_params(height, version, testnet) };
     assert(powVersion.has_value());
-    bool verusV2_2 { powVersion->uses_verus_2_2() };
-    auto verusHash { verusV2_2 ? verus_hash_v2_2(header) : verus_hash_v2_1(header) };
+    auto verusVersion { powVersion->verus_version() };
+    auto verusHash { verus_hash(verusVersion, header) };
     auto blockHash { header.hash() };
     auto sha256tHash { hashSHA256(blockHash) };
     auto target { header.target(height, testnet) };
@@ -764,7 +764,8 @@ BlockHeader make_header(const ::Header& header, NonzeroHeight height)
         .target = serialize_hex(targetBE),
         .hash = from(header.hash()),
         .pow = {
-            .verusV2_2 = verusV2_2,
+            .verusV2_2 = verusVersion == Verus::Version::V2_2,
+            .verusV2_3 = verusVersion == Verus::Version::V2_3,
             .hashVerus = from(verusHash),
             .hashSha256t = from(sha256tHash),
             .floatVerus = CustomFloat(verusHash).to_double(),
