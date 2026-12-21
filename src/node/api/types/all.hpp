@@ -15,6 +15,7 @@
 #include "general/tcp_util.hpp"
 #include "height_or_hash.hpp"
 #include "historyid_or_hash.hpp"
+#include "version.hpp"
 #include <variant>
 #include <vector>
 namespace chainserver {
@@ -160,6 +161,7 @@ struct Peerinfo {
     SignedSnapshot::Priority theirSnapshotPriority;
     SignedSnapshot::Priority acknowledgedSnapshotPriority;
     uint32_t since;
+    NodeVersion version;
 };
 
 struct Network {
