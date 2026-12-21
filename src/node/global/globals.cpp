@@ -103,19 +103,12 @@ void initialize_logging()
     spdlog::default_logger()->sinks().push_back(callback_sink);
 }
 
-void initialize_srand()
-{
-    using namespace std::chrono;
-    srand(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
-}
-
 }
 
 GlobalsSession::GlobalsSession()
 {
     ECC_Start();
     initialize_logging();
-    initialize_srand();
 }
 GlobalsSession::~GlobalsSession()
 {

@@ -2,9 +2,10 @@
 #include "general/reader.hpp"
 #include "general/writer.hpp"
 #include <cassert>
+#include <random>
 
 RandNonce::RandNonce()
-    : WithNonce { uint32_t(rand()) }
+    : WithNonce { uint32_t(std::random_device{}()) }
 {
 }
 
