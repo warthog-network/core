@@ -1069,6 +1069,8 @@ std::vector<std::pair<HistoryId, history::Entry>> ChainDB::lookup_history_range(
 
 std::optional<history::Entry> ChainDB::lookup_history(HistoryId id) const
 {
+    if (id.value() > std::numeric_limits<int64_t>::max())
+        return {};
     auto v { lookup_history_range(id, id + 1) };
     if (v.size() == 0)
         return std::nullopt;
