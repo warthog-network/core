@@ -711,7 +711,8 @@ json to_json(const api::Peerinfo& pi)
     auto conn = json {
         { "port", pi.endpoint.port() },
         { "sinceTimestamp", pi.since },
-        { "sinceUTC", format_utc(pi.since) }
+        { "sinceUTC", format_utc(pi.since) },
+        { "version", pi.version.to_string() }
     };
     if (auto ip { pi.endpoint.ip() }; ip.has_value())
         conn["ip"] = ip->to_string();

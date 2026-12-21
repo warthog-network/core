@@ -654,6 +654,7 @@ struct PeerinfoConnection {
     Timepoint since;
     int port;
     std::optional<std::string> ip;
+    std::string version;
 };
 struct Peerinfo {
     struct LeaderPriority {

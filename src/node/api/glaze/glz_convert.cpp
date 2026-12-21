@@ -1164,6 +1164,7 @@ Peerinfo from(const api::Peerinfo& pi)
             .since = make_timepoint(pi.since),
             .port = pi.endpoint.port(),
             .ip = from(pi.endpoint.ip()),
+            .version = pi.version.to_string(),
         },
         .throttle = from(pi.throttle),
         .chain = { // uint32_t length;
@@ -1224,6 +1225,7 @@ std::vector<PeerinfoConnection> from(const api::PeerinfoConnections& pcs)
                 .since = make_timepoint(pi.since),
                 .port = pi.endpoint.port(),
                 .ip = from(pi.endpoint.ip()),
+                .version = pi.version.to_string(),
             });
     }
     return out;

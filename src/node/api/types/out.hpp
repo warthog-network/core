@@ -2,6 +2,7 @@
 
 #include "all_fwd.hpp"
 #include "block/chain/height.hpp"
+#include "communication/version.hpp"
 #include "eventloop/types/conndata.hpp"
 #include "peerserver/db/offense_entry.hpp"
 namespace api {
@@ -38,6 +39,7 @@ struct Peerinfo {
     SignedSnapshot::Priority theirSnapshotPriority;
     SignedSnapshot::Priority acknowledgedSnapshotPriority;
     uint32_t since;
+    NodeVersion version;
     ThrottleState throttle;
 };
 struct ThrottledPeer {

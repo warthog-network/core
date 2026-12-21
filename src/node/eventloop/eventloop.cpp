@@ -518,6 +518,7 @@ void Eventloop::handle_event(GetPeers&& e)
             .theirSnapshotPriority = cr->theirSnapshotPriority,
             .acknowledgedSnapshotPriority = cr->acknowledgedSnapshotPriority,
             .since = cr->c->created_at_timestmap(),
+            .version = cr.version(),
             .throttle { cr->throttleQueue } });
     }
     e.callback(out);
